@@ -1,0 +1,288 @@
+  :root{
+    --ink:#0B0D10; --panel:#12151A; --panel-2:#181C22; --line:#262B33;
+    --fog:#8B93A1; --paper:#EDEEF0; --signal:#3DDBD9; --signal-dim:#173F3E;
+    --alert:#E8A33D; --alert-dim:#3A2E15; --danger:#E85D4D; --danger-dim:#3A1E1A; --good:#4ADE80; --good-dim:#123322;
+    --tier-excellent:#4ADE80; --tier-fair:#3DDBD9; --tier-attention:#E85D4D; --tier-unknown:#8B93A1;
+    --display:'Cairo',sans-serif; --mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:radial-gradient(circle at 30% 0%, #0F2827 0%, var(--ink) 55%);
+    color:var(--paper); font-family:var(--display); display:flex; flex-direction:column; overflow:hidden;
+  }
+  ::selection{background:var(--signal); color:var(--ink);}
+  :focus-visible{outline:2px solid var(--signal); outline-offset:2px;}
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 4vw; border-bottom:1px solid var(--line); flex-shrink:0;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:900; font-size:1.05rem;}
+  .brand .dot{width:8px; height:8px; border-radius:50%; background:var(--signal); box-shadow:0 0 10px var(--signal); animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+  .brand small{display:block; font-family:var(--mono); font-size:.62rem; color:var(--fog); font-weight:400; letter-spacing:.5px; margin-top:2px;}
+  .clear-btn{
+    background:none; border:1px solid var(--line); color:var(--fog); font-family:var(--mono); font-size:.68rem;
+    padding:8px 14px; border-radius:20px; cursor:pointer; transition:.2s;
+  }
+  .clear-btn:hover{border-color:var(--fog); color:var(--paper);}
+  .admin-header-login-btn{display:inline-flex; align-items:center; gap:6px;}
+
+  main{
+    flex:1; overflow-y:auto; display:flex; justify-content:center; padding:28px 4vw 12px;
+  }
+  .thread{width:100%; max-width:760px; display:flex; flex-direction:column; gap:18px;}
+
+  .intro{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 0 18px; text-align:center;}
+  .intro h1{
+    font-family:var(--display); font-size:clamp(1.4rem,4.3vw,2.4rem); font-weight:900;
+    letter-spacing:.5px; line-height:1.5; margin-bottom:10px;
+    background:linear-gradient(90deg, var(--paper), var(--signal));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+
+  .msg-row{display:flex; gap:12px; max-width:100%;}
+  .msg-row.user{flex-direction:row-reverse;}
+  .avatar{
+    width:30px; height:30px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    font-size:.85rem; font-weight:800;
+  }
+  .avatar.bot{background:var(--signal-dim); color:var(--signal); border:1px solid var(--signal);}
+  .avatar.user{background:var(--panel-2); color:var(--fog); border:1px solid var(--line);}
+  .bubble{
+    /* لو ظهرت كلمة إنجليزية طويلة متصلة (زي جزء من رابط أو اسم موديل)، overflow-wrap بيمنعها إنها
+       تكسر عرض الفقاعة وتعمل سكرول أفقي على شاشة موبايل ضيقة */
+    max-width:82%; padding:13px 17px; border-radius:12px; font-size:.92rem; line-height:1.85; white-space:pre-wrap; overflow-wrap:break-word;
+  }
+  .msg-row.bot .bubble{background:var(--panel); border:1px solid var(--line); border-radius:12px 12px 12px 3px;}
+  .msg-row.user .bubble{background:var(--signal-dim); color:#E9FFFE; border-radius:12px 12px 3px 12px;}
+  .bubble.typing{font-family:var(--mono); font-size:.75rem; color:var(--fog);}
+  .bubble .result-card{
+    /* لازم نصفّر white-space هنا، لأنه لو فضل موروث pre-wrap من .bubble، أي مسافة أو سطر فاضي
+       في كود الـ innerHTML (حتى لو مجرد تنسيق/إزاحة) بيتحول لفراغ فعلي ظاهر في الشاشة —
+       وده بالظبط اللي كان بيعمل الفراغات الرهيبة بين صفوف الحالة/الكيلومترات/السعر */
+    margin-top:10px; background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:12px; white-space:normal;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .bubble .result-row{display:flex; justify-content:space-between; font-family:var(--mono); font-size:.82rem; padding:5px 2px; border-bottom:1px dashed var(--line);}
+  .bubble .result-row:last-child{border-bottom:none;}
+  .bubble .result-row b{color:var(--signal);}
+  /* بند "النطاق" — أول حاجة تتعرض في الكارت، إحصائيتين (سعر وعدادات) جنب بعض عشان ياخدهم المستخدم
+     بنظرة واحدة قبل ما ينزل لتفاصيل كل إعلان لوحده */
+  .range-hero{
+    display:flex; gap:10px; padding:14px 16px;
+    background:linear-gradient(135deg, var(--signal-dim), rgba(23,63,62,.35));
+    border:1px solid rgba(61,219,217,.35); border-radius:9px;
+  }
+  .range-stat{flex:1; display:flex; flex-direction:column; gap:5px; min-width:0;}
+  .range-stat + .range-stat{border-inline-start:1px solid rgba(61,219,217,.25); padding-inline-start:10px;}
+  .range-label{font-family:var(--mono); font-size:.66rem; color:var(--signal); letter-spacing:.2px; line-height:1.4;}
+  .range-value{font-family:var(--display); font-size:1.15rem; font-weight:800; color:var(--paper); direction:ltr; unicode-bidi:plaintext;}
+
+  /* صف "headline" هو أهم رقم في رد تاني (زي "السعر المقترح" في التوصية) — لازم يبان كـ"إحصائية"
+     مستقلة ومميزة عن باقي الصفوف الجدولية العادية، مش مجرد سطر تاني في نفس الطابور */
+  .bubble .result-row.headline{
+    flex-direction:column; align-items:flex-start; gap:4px; padding:14px 16px; margin:0;
+    background:linear-gradient(135deg, var(--signal-dim), rgba(23,63,62,.35));
+    border:1px solid rgba(61,219,217,.35); border-bottom:1px solid rgba(61,219,217,.35); border-radius:9px;
+  }
+  .bubble .result-row.headline span{font-family:var(--mono); font-size:.72rem; color:var(--signal); letter-spacing:.2px;}
+  .bubble .result-row.headline b{font-family:var(--display); font-size:1.5rem; font-weight:800; color:var(--paper); direction:ltr; unicode-bidi:plaintext;}
+
+  /* كارت إعلان فردي — كل إعلان حقيقي بقى كارت مستقل بحده الخاص وبرابط مصدره تحته، بدل ما يتجمع
+     مع إعلانات تانية في مجموعة واحدة وتضيع تفاصيله الفردية */
+  .group-block, .listing-block{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+    border-inline-start:4px solid var(--tier-unknown);
+  }
+  .group-block.tier-excellent, .listing-block.tier-excellent{border-inline-start-color:var(--tier-excellent);}
+  .group-block.tier-fair, .listing-block.tier-fair{border-inline-start-color:var(--tier-fair);}
+  .group-block.tier-attention, .listing-block.tier-attention{border-inline-start-color:var(--tier-attention);}
+  .group-block.tier-unknown, .listing-block.tier-unknown{border-inline-start-color:var(--tier-unknown);}
+  .group-block.is-cheapest, .listing-block.is-cheapest{background:linear-gradient(180deg, rgba(61,219,217,.07), var(--panel-2) 55%);}
+  /* عنوان الإعلان فوق كل كارت (الماركة + الموديل + السنة + الفئة لو مذكورة) — بيعرّف الإعلان
+     قبل ما توصل لتفاصيله، مفيد خصوصًا لما الكارت بيبقى جوه رد فيه أكتر من موديل أو مقارنة */
+  .listing-title{
+    font-family:var(--mono); font-weight:600; font-size:.72rem; color:var(--fog);
+    letter-spacing:.2px; margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed var(--line);
+  }
+  .group-title{
+    font-family:var(--display); font-weight:700; font-size:.86rem; color:var(--paper); margin-bottom:8px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+  /* سعر الإعلان الفردي هو أهم حاجة في كارته، فبيتعرض كبير فوق بدل ما يتساوى مع باقي الصفوف */
+  .group-title .price-lead{font-size:1.1rem; font-weight:800; color:var(--signal); direction:ltr; unicode-bidi:plaintext;}
+  .cheapest-badge{
+    font-family:var(--mono); font-size:.62rem; font-weight:700; color:var(--ink); background:var(--signal);
+    padding:2px 8px; border-radius:8px; flex-shrink:0;
+  }
+  .group-line{display:flex; justify-content:space-between; align-items:baseline; font-family:var(--mono); font-size:.76rem; padding:4px 0; color:var(--fog);}
+  .group-line .g-val{color:var(--paper); text-align:left;}
+  /* حالة السيارة كـ"شارة" ملونة حسب الـ tier بدل نص عادي، عشان تُقرأ بصريًا بسرعة من غير قراءة النص كامل */
+  .group-line .g-val.tier-pill{
+    font-size:.68rem; padding:2px 9px; border-radius:9px; background:rgba(139,147,161,.12); color:var(--fog);
+  }
+  .group-block.tier-excellent .g-val.tier-pill, .listing-block.tier-excellent .g-val.tier-pill{background:var(--good-dim); color:var(--tier-excellent);}
+  .group-block.tier-fair .g-val.tier-pill, .listing-block.tier-fair .g-val.tier-pill{background:var(--signal-dim); color:var(--tier-fair);}
+  .group-block.tier-attention .g-val.tier-pill, .listing-block.tier-attention .g-val.tier-pill{background:var(--danger-dim); color:var(--tier-attention);}
+  .group-flags{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px;}
+  .group-flag{
+    font-family:var(--mono); font-size:.66rem; padding:3px 9px; border-radius:10px;
+    background:rgba(232,163,61,.12); color:var(--alert); border:1px solid rgba(232,163,61,.3);
+  }
+  /* قابل للتفاوض = فرصة كويسة للمشتري (أخضر) — سعر نهائي = تحذير إن مفيش هامش مساومة (أحمر خفيف) —
+     قبل كده الاتنين كانوا بنفس اللون البرتقالي فمكنش فيه فرق بصري بين المعنيين المختلفين تمامًا */
+  .group-flag.flag-negotiable{background:var(--good-dim); color:var(--tier-excellent); border-color:rgba(74,222,128,.35);}
+  .group-flag.flag-firm{background:var(--danger-dim); color:var(--tier-attention); border-color:rgba(232,93,77,.35);}
+  /* رابط مصدر الإعلان — تحت كل كارت مباشرة عشان تقدر تتحقق من الإعلان الأصلي بضغطة واحدة */
+  .listing-source{
+    display:flex; align-items:center; gap:6px; margin-top:10px; padding-top:9px; border-top:1px dashed var(--line);
+    font-family:var(--mono); font-size:.7rem; color:var(--signal); text-decoration:none; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap; direction:ltr; text-align:left;
+  }
+  .listing-source:hover{text-decoration:underline;}
+  .freshness-tag{
+    display:inline-flex; align-items:center; gap:5px; font-family:var(--mono); font-size:.68rem; color:var(--good);
+    margin-top:10px;
+  }
+  .freshness-tag::before{content:'●'; font-size:.55rem;}
+  .sources-btn{
+    margin-top:10px; display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:.7rem;
+    border:1px solid var(--line); color:var(--fog); padding:7px 14px; border-radius:14px; cursor:pointer; background:transparent; transition:.2s;
+  }
+  .sources-btn:hover{border-color:var(--signal); color:var(--signal);}
+  .sources-panel{
+    display:none; margin-top:8px; padding:10px 12px; background:var(--ink); border:1px solid var(--line); border-radius:6px;
+  }
+  .sources-panel.open{display:block;}
+  .sources-panel a{
+    display:flex; justify-content:space-between; gap:8px; color:var(--signal); font-family:var(--mono); font-size:.72rem;
+    margin-bottom:8px; text-decoration:none; padding-bottom:8px; border-bottom:1px dashed var(--line);
+  }
+  .sources-panel a:last-child{margin-bottom:0; border-bottom:none; padding-bottom:0;}
+  .sources-panel a:hover{text-decoration:underline;}
+  .sources-panel a .src-label{color:var(--paper); flex-shrink:0;}
+  .sources-panel a .src-link{color:var(--fog); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:ltr; text-align:left;}
+  .chip-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+  .inline-chip{
+    font-family:var(--mono); font-size:.72rem; border:1px solid var(--signal); color:var(--signal);
+    padding:7px 14px; border-radius:16px; cursor:pointer; background:transparent; transition:.2s;
+  }
+  .inline-chip:hover{background:var(--signal); color:var(--ink);}
+  /* padding آخر الفوتر بيحترم منطقة الـ home indicator في آيفونات من غير حواف (X وما بعده)،
+     وإلا خانة الكتابة والزرار بيبانوا لزقين في شريط النظام السفلي */
+  footer{flex-shrink:0; padding:14px 4vw calc(20px + env(safe-area-inset-bottom)); display:flex; justify-content:center;}
+  .composer{width:100%; max-width:760px;}
+  .composer-box{
+    display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:6px 6px 6px 16px; transition:border-color .2s;
+  }
+  .composer-box:focus-within{border-color:var(--signal);}
+  .composer-box input{
+    /* الحجم لازم يكون 16px (1rem) بالظبط أو أكتر، وإلا Safari على الآيفون بيزوّم الصفحة كلها تلقائيًا
+       لحظة ما المستخدم يدوس على الخانة عشان يكتب — حركة مزعجة جدًا في شات بيتستخدم على الموبايل أساسًا */
+    flex:1; background:transparent; border:none; color:var(--paper); font-family:var(--display); font-size:1rem; padding:12px 0;
+  }
+  .composer-box input:focus{outline:none;}
+  .composer-box button{
+    /* 44×44 هو أقل مقاس مريح للمس على الموبايل حسب إرشادات آبل/جوجل، وكان 38px قبل كده أصغر من اللازم */
+    background:var(--signal); color:var(--ink); border:none; width:44px; height:44px; border-radius:11px;
+    cursor:pointer; font-weight:900; flex-shrink:0; transition:.2s;
+  }
+  .composer-box button:hover{background:#5be6e4;}
+  .composer-box button:disabled{opacity:.4; cursor:not-allowed;}
+  .composer-note{text-align:center; font-family:var(--mono); font-size:.65rem; color:var(--fog); margin-top:10px;}
+
+  @media (max-width:680px){
+    header{padding:10px 4vw;}
+    main{padding:14px 4vw 8px;}
+    .intro{padding:2px 0 10px;}
+    .bubble{max-width:90%;}
+  }
+
+  /* ==================== لوحة التحكم بالإعلانات ==================== */
+  .hidden{display:none !important;}
+  .admin-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:100;
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .admin-panel{
+    background:var(--ink); border:1px solid var(--line); border-radius:16px 16px 0 0;
+    width:100%; max-width:720px; max-height:92vh; display:flex; flex-direction:column;
+    padding:16px 4vw 20px; overflow:hidden;
+  }
+  @media (min-width:721px){
+    .admin-overlay{align-items:center;}
+    .admin-panel{border-radius:16px; max-height:86vh;}
+  }
+  .admin-header{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; flex-shrink:0;}
+  .admin-header h2{font-size:1.05rem; font-weight:900;}
+  .admin-close{
+    background:none; border:1px solid var(--line); color:var(--fog); width:32px; height:32px;
+    border-radius:8px; cursor:pointer; font-size:.9rem;
+  }
+  .admin-close:hover{color:var(--paper); border-color:var(--fog);}
+  .admin-selectors{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; flex-shrink:0;}
+  .admin-selectors select, .admin-new-year{
+    background:var(--panel-2); color:var(--paper); border:1px solid var(--line); border-radius:8px;
+    padding:8px 10px; font-family:var(--display); font-size:.85rem; flex:1; min-width:110px;
+  }
+  .admin-selectors select:disabled{opacity:.45; cursor:not-allowed;}
+  .admin-listings-area{flex:1; overflow-y:auto; padding-inline-end:4px; margin-bottom:12px; min-height:80px;}
+  .admin-empty-hint{color:var(--fog); font-size:.85rem; text-align:center; padding:24px 8px;}
+  .admin-row{
+    background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px;
+    margin-bottom:8px; display:grid; grid-template-columns:1fr 1fr; gap:6px;
+  }
+  .admin-row.is-stale{border-color:rgba(232,93,77,.5);}
+  .admin-row .admin-field{display:flex; flex-direction:column; gap:2px;}
+  .admin-row .admin-field.full{grid-column:1 / -1;}
+  .admin-row label{font-size:.62rem; color:var(--fog); font-family:var(--mono);}
+  .admin-row input{
+    background:var(--ink); color:var(--paper); border:1px solid var(--line); border-radius:6px;
+    padding:6px 8px; font-family:var(--display); font-size:.8rem; width:100%;
+  }
+  .admin-row-footer{grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; margin-top:2px;}
+  .admin-freshness{font-family:var(--mono); font-size:.62rem; padding:2px 8px; border-radius:9px;}
+  .admin-freshness.fresh{background:var(--good-dim); color:var(--tier-excellent);}
+  .admin-freshness.stale{background:var(--danger-dim); color:var(--tier-attention);}
+  .admin-del-btn{
+    background:none; border:1px solid var(--danger); color:var(--danger); border-radius:7px;
+    padding:5px 10px; font-size:.72rem; cursor:pointer;
+  }
+  .admin-del-btn:hover{background:var(--danger-dim);}
+  .admin-actions-bar{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; flex-shrink:0;}
+  .admin-footer-tools{
+    display:flex; gap:8px; flex-wrap:wrap; align-items:center; border-top:1px solid var(--line);
+    padding-top:10px; flex-shrink:0;
+  }
+  .admin-btn{
+    background:transparent; border:1px solid var(--line); color:var(--fog); border-radius:9px;
+    padding:8px 12px; font-size:.75rem; cursor:pointer; font-family:var(--display);
+  }
+  .admin-btn:hover{color:var(--paper); border-color:var(--fog);}
+  .admin-btn-small{padding:8px 10px; font-size:.72rem;}
+  .admin-btn-primary{background:var(--signal); color:var(--ink); border-color:var(--signal); font-weight:800;}
+  .admin-btn-primary:hover{background:#5be6e4; color:var(--ink);}
+  .admin-btn-warn{color:var(--alert); border-color:rgba(232,163,61,.4);}
+  .admin-btn-warn:hover{background:var(--alert-dim); color:var(--alert);}
+  .admin-import-label{cursor:pointer;}
+  .admin-status-msg{font-family:var(--mono); font-size:.68rem; color:var(--signal);}
+
+  /* شاشة تسجيل الدخول بجوجل قبل ما لوحة التحكم تظهر */
+  .admin-login-box{text-align:center; padding:40px 16px;}
+  .admin-login-box p{color:var(--fog); font-size:.82rem; margin-bottom:18px; line-height:1.8;}
+  .admin-google-btn{
+    display:inline-flex; align-items:center; gap:10px; background:#fff; color:#1F1F1F;
+    border:none; border-radius:10px; padding:11px 22px; font-family:var(--display); font-size:.85rem;
+    font-weight:700; cursor:pointer;
+  }
+  .admin-google-btn:hover{background:#f1f1f1;}
+  .admin-denied-box{color:var(--danger); font-size:.82rem; text-align:center; padding:20px 16px; line-height:1.8;}
+  .admin-user-chip{
+    display:flex; align-items:center; gap:8px; font-size:.72rem; color:var(--fog);
+    font-family:var(--mono); margin-inline-start:auto;
+  }
+  .admin-user-chip img{width:22px; height:22px; border-radius:50%;}
+  .admin-signout-btn{background:none; border:1px solid var(--line); color:var(--fog); border-radius:7px; padding:4px 9px; font-size:.68rem; cursor:pointer;}
