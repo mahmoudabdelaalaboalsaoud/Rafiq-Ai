@@ -188,6 +188,12 @@ adminBtn.addEventListener('click', adminOpen);
 adminCloseBtn.addEventListener('click', adminClose);
 adminOverlay.addEventListener('click', (e)=>{ if(e.target===adminOverlay) adminClose(); });
 
+// الموديلات اللي موجودة في البيانات (غالبًا اتضافت بالاستيراد) ومش تابعة لأي ماركة في BRAND_MODELS
+function adminOtherModels(){
+  const known = new Set();
+  Object.values(BRAND_MODELS).forEach(arr=>arr.forEach(d=>known.add(adminResolveModelKey(d))));
+  return Object.keys(REAL_LISTINGS).filter(k=>!known.has(k));
+}
 function adminPopulateBrands(){
   adminBrandSelect.innerHTML = '<option value="">اختر الماركة</option>';
   Object.keys(BRAND_MODELS).sort((a,b)=>a.localeCompare(b,'ar')).forEach(brand=>{
@@ -195,6 +201,11 @@ function adminPopulateBrands(){
     opt.value = brand; opt.textContent = brand;
     adminBrandSelect.appendChild(opt);
   });
+  if(adminOtherModels().length){
+    const optOther = document.createElement('option');
+    optOther.value = '__other__'; optOther.textContent = 'موديلات تانية';
+    adminBrandSelect.appendChild(optOther);
+  }
   adminModelSelect.innerHTML = '<option value="">اختر الموديل</option>';
   adminModelSelect.disabled = true;
   adminYearSelect.innerHTML = '<option value="">اختر السنة</option>';
@@ -215,7 +226,7 @@ adminBrandSelect.addEventListener('change', ()=>{
   adminCurrentModel = null; adminCurrentYear = null;
   adminRenderListings();
   if(!brand){ adminModelSelect.disabled = true; return; }
-  const models = BRAND_MODELS[brand] || [];
+  const models = brand==='__other__' ? adminOtherModels() : (BRAND_MODELS[brand] || []);
   const seen = new Set();
   models.forEach(displayName=>{
     const key = adminResolveModelKey(displayName);
@@ -454,4 +465,179 @@ adminImportInput.addEventListener('change', (e)=>{
   };
   reader.readAsText(file);
   adminImportInput.value = '';
+});
+
+// ===== استيراد دفعة إعلانات (من مانوس أو أي مصدر) بضغطة زر =====
+// الصيغة المطلوبة: JSON Array، كل عنصر = إعلان واحد:
+// {brand, model, year, price, km, source, url, note, date}
+// بيدمج في REAL_LISTINGS من غير ما يمسح حاجة، بيمنع التكرار (بالرابط، أو بالسعر+الكيلومترات+المصدر)،
+// وبيحفظ الموديلات المتأثرة على Firestore فورًا فتظهر لكل زوار الشات.
+const bulkImportText = document.getElementById('bulkImportText');
+const bulkImportFile = document.getElementById('bulkImportFile');
+const bulkImportBtn = document.getElementById('bulkImportBtn');
+const bulkImportReport = document.getElementById('bulkImportReport');
+
+const BULK_SOURCE_MAP = {
+  'هتلاقي':'hatla2ee', 'hatla2ee':'hatla2ee',
+  'دبيزل':'dubizzle', 'dubizzle':'dubizzle',
+  'كونتكت كارز':'contactcars', 'contactcars':'contactcars',
+  'يلا موتور':'yallamotor', 'yallamotor':'yallamotor',
+  'مالك كارز':'malekcars', 'malekcars':'malekcars',
+  'اوبن سوق':'opensooq', 'أوبن سوق':'opensooq', 'opensooq':'opensooq',
+  'كارتيا':'Cartea', 'cartea':'Cartea',
+  'لمح':'lam7cars', 'lam7cars':'lam7cars',
+  'الليثي':'ellithy', 'ellithy':'ellithy',
+  'فيسبوك':'facebook', 'facebook':'facebook'
+};
+
+function bulkToNumber(v){
+  if(v===null || v===undefined || v==='') return null;
+  if(typeof v === 'number') return isFinite(v) ? v : null;
+  const s = toWesternDigits(String(v)).replace(/[,\u066C\s]/g,'').replace(/[^\d.]/g,'');
+  if(!s) return null;
+  const n = parseFloat(s);
+  return isFinite(n) ? n : null;
+}
+
+// بيطلّع مصفوفة الإعلانات من النص: بيقبل JSON نضيف، أو JSON جوه بلوك ```json، أو JSON وحواليه كلام
+function bulkParseInput(raw){
+  let s = String(raw||'').trim();
+  if(!s) throw new Error('مفيش بيانات. الصق الـ JSON أو اختار الملف.');
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if(fence) s = fence[1].trim();
+  let parsed;
+  try{ parsed = JSON.parse(s); }
+  catch(e){
+    const a = s.indexOf('['), b = s.lastIndexOf(']');
+    if(a<0 || b<=a) throw new Error('مش قادر أقرأ الـ JSON: ' + e.message);
+    try{ parsed = JSON.parse(s.slice(a, b+1)); }
+    catch(e2){ throw new Error('مش قادر أقرأ الـ JSON: ' + e2.message); }
+  }
+  if(Array.isArray(parsed)) return parsed;
+  if(parsed && Array.isArray(parsed.listings)) return parsed.listings;
+  throw new Error('الصيغة غلط: لازم يكون Array من الإعلانات. (لو ده ملف نسخة احتياطية استخدم زرار "استيراد نسخة احتياطية".)');
+}
+
+// تطابق تام بس (مش تقريبي) عشان موديل جديد ميتلخبطش بموديل موجود بالغلط.
+// بنجرّب الاسم كامل الأول (زي "بيجو 301")، وبعدين من غير الماركة قدّامه (زي "كيا سورينتو" ← "سورينتو")
+function bulkResolveModel(name, brand){
+  const raw = String(name||'').trim();
+  const full = normalize(raw);
+  if(!full) return null;
+  let stripped = full, strippedRaw = raw;
+  const brands = [brand].concat(Object.keys(BRAND_MODELS)).filter(Boolean).map(s=>String(s).trim());
+  for(const b of brands){
+    const nb = normalize(b);
+    if(nb && full.startsWith(nb + ' ')){ stripped = full.slice(nb.length + 1).trim(); strippedRaw = raw.slice(b.length + 1).trim(); break; }
+  }
+  const pools = [Object.keys(REAL_LISTINGS), Object.keys(BASE_PRICES), KNOWN_MODELS];
+  for(const cand of [full, stripped]){
+    for(const pool of pools){
+      for(const k of pool){ if(normalize(k) === cand) return MODEL_ALIASES[k] || k; }
+    }
+    for(const a in MODEL_ALIASES){ if(normalize(a) === cand) return MODEL_ALIASES[a]; }
+    for(const b in BRAND_MODELS){
+      for(const d of BRAND_MODELS[b]){ if(normalize(d) === cand) return findKnownModel(d) || d; }
+    }
+  }
+  // موديل جديد: نشيل الماركة من الاسم، إلا لو الباقي رقم/اسم قصير جدًا (زي "508") — الأمان إننا نسيب الاسم كامل
+  // لأن رقم لوحده ممكن يتلخبط مع مبالغ في كلام المستخدم
+  return (/^[\d.\s]+$/.test(stripped) || stripped.length < 3) ? raw : strippedRaw;
+}
+
+function bulkBuildPlan(items){
+  const plan = {add:[], update:[], dup:[], skipped:[], newModels:new Set(), affected:new Set()};
+  const today = new Date().toISOString().slice(0,10);
+  const seenBatch = new Set();
+  items.forEach((it, i)=>{
+    const tag = '#' + (i+1);
+    if(!it || typeof it !== 'object'){ plan.skipped.push(`${tag}: عنصر مش صالح`); return; }
+    const model = bulkResolveModel(it.model, it.brand);
+    const year = bulkToNumber(it.year);
+    const price = bulkToNumber(it.price);
+    if(!model){ plan.skipped.push(`${tag}: مفيش اسم موديل`); return; }
+    if(!year || year<1990 || year>2035){ plan.skipped.push(`${tag} ${model}: السنة مش صحيحة`); return; }
+    if(!price || price<30000 || price>30000000){ plan.skipped.push(`${tag} ${model} ${year}: السعر ناقص أو مش منطقي`); return; }
+    let km = bulkToNumber(it.km);
+    if(km!==null && (km<0 || km>1000000)) km = null;
+    let date = toWesternDigits(String(it.date||'')).trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = today;
+    if(!isListingFresh({date}, 60)){ plan.skipped.push(`${tag} ${model} ${year}: الإعلان أقدم من 60 يوم`); return; }
+    let source = String(it.source||'').trim();
+    source = BULK_SOURCE_MAP[source.toLowerCase()] || BULK_SOURCE_MAP[source] || source;
+    let url = String(it.url||'').trim();
+    if(!/^https?:\/\//i.test(url)) url = '';
+    const note = String(it.note||'').trim().slice(0, 500);
+    const listing = {price:Math.round(price), km:km===null?null:Math.round(km), source, note, url, date};
+
+    const existing = (REAL_LISTINGS[model] && REAL_LISTINGS[model][year]) || [];
+    const fp = [listing.price, listing.km===null?'':listing.km, listing.source].join('|');
+    const batchKey = model+'|'+year+'|'+(url || fp);
+    if(seenBatch.has(batchKey)){ plan.dup.push(`${tag} ${model} ${year}`); return; }
+    seenBatch.add(batchKey);
+
+    let idx = -1;
+    if(url) idx = existing.findIndex(e=>e.url===url);
+    if(idx>=0){
+      const old = existing[idx];
+      if(old.price===listing.price && old.km===listing.km && old.date===listing.date){ plan.dup.push(`${tag} ${model} ${year}`); return; }
+      plan.update.push({model, year, idx, listing});
+    } else {
+      const same = existing.some(e=>!e.url && [e.price, e.km==null?'':e.km, e.source||''].join('|')===fp);
+      if(same){ plan.dup.push(`${tag} ${model} ${year}`); return; }
+      plan.add.push({model, year, listing});
+    }
+    plan.affected.add(model);
+    if(!REAL_LISTINGS[model]) plan.newModels.add(model);
+  });
+  return plan;
+}
+
+function bulkReport(text, isError){
+  bulkImportReport.textContent = text;
+  bulkImportReport.classList.toggle('is-error', !!isError);
+}
+
+async function runBulkImport(raw){
+  let items;
+  try{ items = bulkParseInput(raw); }
+  catch(err){ bulkReport(err.message, true); return; }
+  const plan = bulkBuildPlan(items);
+  const addN = plan.add.length, updN = plan.update.length;
+  const lines = [];
+  lines.push(`اتقرا ${items.length} إعلان: جديد ${addN} | متحدّث ${updN} | مكرر ${plan.dup.length} | اتخطّى ${plan.skipped.length}`);
+  if(plan.newModels.size) lines.push('موديلات جديدة: ' + Array.from(plan.newModels).join('، '));
+  if(plan.skipped.length) lines.push('اللي اتخطّى:\n- ' + plan.skipped.slice(0,10).join('\n- ') + (plan.skipped.length>10 ? `\n- ... و${plan.skipped.length-10} كمان` : ''));
+  if(!addN && !updN){ bulkReport(lines.join('\n') + '\nمفيش حاجة جديدة تتضاف.', plan.skipped.length>0 && !plan.dup.length); return; }
+  const newTxt = plan.newModels.size ? `\nموديلات جديدة هتتفتح: ${Array.from(plan.newModels).join('، ')}` : '';
+  if(!confirm(`هيتضاف ${addN} إعلان ويتحدّث ${updN} في ${plan.affected.size} موديل، ويتنشر فورًا على الموقع.${newTxt}\nمتأكد؟`)){
+    bulkReport(lines.join('\n') + '\nاتلغى — محصلش أي تغيير.'); return;
+  }
+  plan.update.forEach(u=>{ REAL_LISTINGS[u.model][u.year][u.idx] = u.listing; });
+  plan.add.forEach(a=>{
+    if(!REAL_LISTINGS[a.model]) REAL_LISTINGS[a.model] = {};
+    if(!REAL_LISTINGS[a.model][a.year]) REAL_LISTINGS[a.model][a.year] = [];
+    REAL_LISTINGS[a.model][a.year].push(a.listing);
+  });
+  saveLocalCache();
+  bulkReport(lines.join('\n') + '\nبيحفظ على Firestore...');
+  let failed = 0;
+  for(const model of plan.affected){ const ok = await saveModelToFirestore(model); if(!ok) failed++; }
+  adminPopulateBrands();
+  const final = failed
+    ? `اتحفظ محليًا بس ${failed} موديل فشل يترفع على Firestore. جرّب تاني بعد ما النت يستقر.`
+    : `تم ✓ اتضاف ${addN} واتحدّث ${updN} في ${plan.affected.size} موديل واتنشروا على الموقع.`;
+  bulkReport(lines.join('\n') + '\n' + final, !!failed);
+  if(!failed) bulkImportText.value = '';
+}
+
+bulkImportBtn.addEventListener('click', ()=>{ runBulkImport(bulkImportText.value); });
+bulkImportFile.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{ bulkImportText.value = reader.result; runBulkImport(reader.result); };
+  reader.onerror = ()=>{ bulkReport('مش قادر أقرأ الملف.', true); };
+  reader.readAsText(file);
+  bulkImportFile.value = '';
 });

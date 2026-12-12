@@ -85,6 +85,18 @@
       <button id="adminSaveBtn" class="admin-btn admin-btn-primary">💾 حفظ التعديلات</button>
     </div>
 
+    <div class="bulk-import-box">
+      <div class="bulk-import-title">📥 استيراد دفعة إعلانات (من مانوس) ونشرها بضغطة زر</div>
+      <textarea id="bulkImportText" class="bulk-import-text" rows="5" dir="ltr" placeholder="الصق هنا الـ JSON اللي مانوس طلّعه (أو اختار الملف من الزرار اللي تحت)"></textarea>
+      <div class="bulk-import-actions">
+        <button id="bulkImportBtn" class="admin-btn admin-btn-primary">📥 استورد وانشر على الموقع</button>
+        <label class="admin-btn admin-import-label">📂 اختار ملف JSON واستورده
+          <input id="bulkImportFile" type="file" accept=".json,application/json,text/plain" class="hidden">
+        </label>
+      </div>
+      <div id="bulkImportReport" class="bulk-import-report"></div>
+    </div>
+
     <div class="admin-footer-tools">
       <button id="adminCleanAllBtn" class="admin-btn admin-btn-warn">🧹 تنظيف شامل: احذف كل الإعلانات الأقدم من 60 يوم في كل التطبيق</button>
       <button id="adminUploadFirestoreBtn" class="admin-btn admin-btn-primary">☁️ ارفع البيانات الحالية على Firestore</button>

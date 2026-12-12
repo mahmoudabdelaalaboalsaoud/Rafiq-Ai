@@ -269,6 +269,16 @@
   .admin-btn-warn:hover{background:var(--alert-dim); color:var(--alert);}
   .admin-import-label{cursor:pointer;}
   .admin-status-msg{font-family:var(--mono); font-size:.68rem; color:var(--signal);}
+  /* استيراد دفعة إعلانات بضغطة زر */
+  .bulk-import-box{border-top:1px solid var(--line); padding-top:10px; margin-bottom:10px; flex-shrink:0;}
+  .bulk-import-title{font-size:.8rem; font-weight:800; color:var(--paper); margin-bottom:6px;}
+  .bulk-import-text{
+    width:100%; background:var(--ink); color:var(--paper); border:1px solid var(--line); border-radius:8px;
+    padding:8px; font-family:var(--mono); font-size:.7rem; resize:vertical; min-height:70px;
+  }
+  .bulk-import-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;}
+  .bulk-import-report{font-size:.74rem; color:var(--fog); line-height:1.9; margin-top:6px; white-space:pre-wrap;}
+  .bulk-import-report.is-error{color:var(--danger);}
 
   /* شاشة تسجيل الدخول بجوجل قبل ما لوحة التحكم تظهر */
   .admin-login-box{text-align:center; padding:40px 16px;}

@@ -91,6 +91,7 @@ const SOURCE_HOME = {
   'opensooq': 'https://eg.opensooq.com/ar/',
   'Cartea': 'https://egypt.icartea.com/',
   'lam7cars': 'https://lam7cars.com/',
+  'ellithy': 'https://ellithy.com/used-cars/',
 };
 function extractTrim(note){
   if(!note) return null;
