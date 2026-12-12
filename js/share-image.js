@@ -226,13 +226,76 @@ async function exportAnswerImage(content, mode, btn){
   if(done !== label) setTimeout(()=>{ btn.textContent = label; }, 2600);
 }
 
+// ---------- نسخ الرد كنص (للصق في فيسبوك أو مقالة) ----------
+// نص عادي من غير علامات اتجاه خفية، عشان يتلصق نضيف في أي مكان
+function sharePlain(h){ return shareText(h).replace(/[\u2066-\u2069]/g, ''); }
+
+function shareBuildText(content, withLinks){
+  const out = [];
+  const title = sharePlain(content.text);
+  if(title) out.push(title, '');
+  let n = 0;
+  (content.card || []).forEach(item=>{
+    if(Array.isArray(item)){
+      out.push(sharePlain(item[0]) + ': ' + sharePlain(item[1]));
+    } else if(item.rangeHero){
+      out.push(sharePlain(item.priceLabel) + ': ' + sharePlain(item.priceValue));
+      out.push(sharePlain(item.kmLabel) + ': ' + sharePlain(item.kmValue), '');
+    } else if(item.listing){
+      n++;
+      const head = (item.title ? sharePlain(item.title) + ' — ' : '') + sharePlain(item.price) + (item.cheapest ? ' (الأقل سعرًا)' : '');
+      out.push(n + ') ' + head);
+      out.push('الكيلومترات: ' + sharePlain(item.km));
+      out.push('الحالة: ' + sharePlain(item.condition));
+      out.push('الفئة: ' + sharePlain(item.category));
+      out.push('الرخصة والمرور: ' + sharePlain(item.license));
+      if(item.flags && item.flags.length) out.push(item.flags.map(f=>sharePlain(f.label)).join(' | '));
+      if(item.source && item.source.label) out.push('المصدر: ' + sharePlain(item.source.label));
+      if(withLinks && item.source && item.source.url) out.push(item.source.url);
+      out.push('');
+    } else {
+      out.push(sharePlain(item.label) + ': ' + sharePlain(item.value), '');
+    }
+  });
+  if(content.freshness) out.push(sharePlain(content.freshness));
+  if(content.note) out.push(sharePlain(content.note));
+  const site = /^https?:$/.test(location.protocol) ? location.host : 'carzan-ai.vercel.app';
+  out.push('', 'كارزان | مساعد السيارات المصري', site, 'الأسعار حسب الإعلانات المنشورة وقد تتغير');
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function shareLegacyCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed; top:0; left:0; opacity:0;';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try{ ok = document.execCommand('copy'); }catch(e){}
+  ta.remove();
+  return ok;
+}
+
+async function copyAnswerText(content, withLinks, btn){
+  const label = btn.textContent;
+  const text = shareBuildText(content, withLinks);
+  let ok = false;
+  try{ await navigator.clipboard.writeText(text); ok = true; }
+  catch(e){ ok = shareLegacyCopy(text); }
+  btn.textContent = ok ? '✓ اتنسخ' : '⚠️ معرفتش أنسخ';
+  setTimeout(()=>{ btn.textContent = label; }, 2200);
+}
+
 function attachExportBar(bubble, content){
   const bar = document.createElement('div');
   bar.className = 'export-bar';
-  [['📷 شارك كصورة', 'share'], ['⬇️ حفظ الصورة', 'save']].forEach(([txtLabel, mode])=>{
+  [
+    ['📷 شارك كصورة', b=>exportAnswerImage(content, 'share', b)],
+    ['⬇️ حفظ الصورة', b=>exportAnswerImage(content, 'save', b)],
+    ['📋 نسخ كنص', b=>copyAnswerText(content, false, b)],
+    ['🔗 نسخ بالروابط', b=>copyAnswerText(content, true, b)]
+  ].forEach(([txtLabel, handler])=>{
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'export-btn'; b.textContent = txtLabel;
-    b.addEventListener('click', ()=> exportAnswerImage(content, mode, b));
+    b.addEventListener('click', ()=> handler(b));
     bar.appendChild(b);
   });
   bubble.appendChild(bar);

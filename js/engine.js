@@ -27,8 +27,10 @@ function classifyCondition(note){
   const looksMajorWorked = /حادث|لحام|(?:رد|رده)[^؛.،]{0,10}(?:علي|على) (?:اللحم|النار)|تغيير/.test(nClean);
   const looksGenericWorked = /رش|راش|دهان|خبط/.test(nClean);
 
+  // "فابريكا بالكامل عدا أكصدام/رفرف..." = الأجزاء المستثناة اتدهنت، فمينفعش نعتبرها فابريكا كاملة (excellent)
+  const hasExceptPart = /(?:^|\s)(?:عدا|ماعدا|ما عدا|باستثناء|الا)\s[^؛.،]{0,30}(?:كصدام|صدام|رفرف|باب|ابواب|كبوت|سقف|جنب|جانب|حزام|ربع|عمود)/.test(nClean);
   if(looksMajorWorked) return 'attention';
-  if(looksFullFactory && (looksMinorPartial || looksGenericWorked)) return 'fair';
+  if(looksFullFactory && (looksMinorPartial || looksGenericWorked || hasExceptPart)) return 'fair';
   if(looksFullFactory) return 'excellent';
   if(looksMinorPartial) return 'fair';
   if(looksGenericWorked) return 'attention';

@@ -71,8 +71,9 @@ function getFreshListings(model, year){
   if(!all) return all;
   return all.filter(l => isListingFresh(l, 60));
 }
-// النطاقات الرقمية (من - إلى) لازم تتعرض LTR حتى جوه صفحة RTL، وإلا الأرقام بتتقلب بصريًا
-function ltrRange(low, high){ return `<bdi dir="ltr">${low} – ${high}</bdi>`; }
+// النطاقات الرقمية (من - إلى): بتتعرض بترتيب القراءة العربي (الأقل على اليمين والأعلى على الشمال)،
+// وكل رقم لوحده معزول LTR عشان أرقامه ميتقلبش جواها (2,350,000 تفضل 2,350,000).
+function ltrRange(low, high){ return `<bdi dir="ltr">${low}</bdi> – <bdi dir="ltr">${high}</bdi>`; }
 
 // مسافة التحرير (Levenshtein) — أساس تحمّل الأخطاء الإملائية: "سيراتوو" أو "كورولاا" لازم تتفهم برضه
 function editDistance(a, b){
