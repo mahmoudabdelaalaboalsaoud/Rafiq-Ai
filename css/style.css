@@ -209,14 +209,19 @@
   }
   .admin-panel{
     background:var(--ink); border:1px solid var(--line); border-radius:16px 16px 0 0;
-    width:100%; max-width:720px; max-height:92vh; display:flex; flex-direction:column;
-    padding:16px 4vw 20px; overflow:hidden;
+    width:100%; max-width:720px; max-height:92vh; max-height:92dvh; display:flex; flex-direction:column;
+    padding:16px 4vw 20px; overflow-x:hidden; overflow-y:auto;
+    overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y;
   }
+  #adminMainContent{flex-shrink:0;}
   @media (min-width:721px){
     .admin-overlay{align-items:center;}
     .admin-panel{border-radius:16px; max-height:86vh;}
   }
-  .admin-header{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; flex-shrink:0;}
+  .admin-header{
+    display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; flex-shrink:0;
+    position:sticky; top:-16px; z-index:3; background:var(--ink); padding:10px 0 8px; margin-top:-10px;
+  }
   .admin-header h2{font-size:1.05rem; font-weight:900;}
   .admin-close{
     background:none; border:1px solid var(--line); color:var(--fog); width:32px; height:32px;
@@ -229,7 +234,7 @@
     padding:8px 10px; font-family:var(--display); font-size:.85rem; flex:1; min-width:110px;
   }
   .admin-selectors select:disabled{opacity:.45; cursor:not-allowed;}
-  .admin-listings-area{flex:1; overflow-y:auto; padding-inline-end:4px; margin-bottom:12px; min-height:80px;}
+  .admin-listings-area{padding-inline-end:4px; margin-bottom:12px; min-height:80px;}
   .admin-empty-hint{color:var(--fog); font-size:.85rem; text-align:center; padding:24px 8px;}
   .admin-row{
     background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:10px;
@@ -252,7 +257,10 @@
     padding:5px 10px; font-size:.72rem; cursor:pointer;
   }
   .admin-del-btn:hover{background:var(--danger-dim);}
-  .admin-actions-bar{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; flex-shrink:0;}
+  .admin-actions-bar{
+    display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; flex-shrink:0;
+    position:sticky; bottom:-20px; z-index:2; background:var(--ink); padding:8px 0; border-top:1px solid var(--line);
+  }
   .admin-footer-tools{
     display:flex; gap:8px; flex-wrap:wrap; align-items:center; border-top:1px solid var(--line);
     padding-top:10px; flex-shrink:0;
