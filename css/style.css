@@ -147,6 +147,14 @@
     margin-top:10px;
   }
   .freshness-tag::before{content:'●'; font-size:.55rem;}
+  /* أزرار تصدير الرد كصورة */
+  .export-bar{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+  .export-btn{
+    background:transparent; border:1px solid var(--line); color:var(--fog); font-family:var(--display); font-size:.78rem;
+    font-weight:700; padding:8px 14px; border-radius:10px; cursor:pointer;
+  }
+  .export-btn:hover, .export-btn:active{border-color:var(--signal); color:var(--signal);}
+  .export-btn:disabled{opacity:.6; cursor:progress;}
   .sources-btn{
     margin-top:10px; display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:.7rem;
     border:1px solid var(--line); color:var(--fog); padding:7px 14px; border-radius:14px; cursor:pointer; background:transparent; transition:.2s;

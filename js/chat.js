@@ -5,7 +5,7 @@ function addRow(role, content){
   row.className = 'msg-row ' + role;
   const av = document.createElement('div');
   av.className = 'avatar ' + role;
-  av.textContent = role==='bot' ? 'ر' : 'أ';
+  av.textContent = role==='bot' ? 'ك' : 'أ';
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
 
@@ -79,6 +79,7 @@ function addRow(role, content){
       bubble.appendChild(note);
     }
   }
+  if(role==='bot' && typeof content !== 'string' && content.card && typeof attachExportBar === 'function') attachExportBar(bubble, content);
   row.appendChild(av); row.appendChild(bubble);
   thread.appendChild(row);
   document.querySelector('main').scrollTop = document.querySelector('main').scrollHeight;
@@ -88,7 +89,7 @@ function addRow(role, content){
 function addTyping(){
   const row = document.createElement('div');
   row.className = 'msg-row bot';
-  row.innerHTML = `<div class="avatar bot">ر</div><div class="bubble typing">بيفكر…</div>`;
+  row.innerHTML = `<div class="avatar bot">ك</div><div class="bubble typing">بيفكر…</div>`;
   thread.appendChild(row);
   document.querySelector('main').scrollTop = document.querySelector('main').scrollHeight;
   return row;
