@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0B0D10"/><rect x="14" y="14" width="484" height="484" rx="100" fill="none" stroke="#173F3E" stroke-width="4"/>
+  <g transform="translate(-43 6)"><g fill="none" stroke="#3DDBD9" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 318 L150 292 Q150 276 166 272 L206 262 L240 226 Q248 218 260 218 L330 218 Q344 218 354 230 L382 264 L404 270 Q418 274 418 290 L418 318"/>
+    <path d="M150 318 L186 318 M246 318 L322 318 M382 318 L418 318"/>
+    <path d="M232 262 L350 262"/>
+  </g>
+  <circle cx="216" cy="318" r="30" fill="#0B0D10" stroke="#3DDBD9" stroke-width="16"/>
+  <circle cx="352" cy="318" r="30" fill="#0B0D10" stroke="#3DDBD9" stroke-width="16"/>
+  <circle cx="216" cy="318" r="9" fill="#3DDBD9"/><circle cx="352" cy="318" r="9" fill="#3DDBD9"/>
+  <g transform="translate(372 150)">
+    <path d="M0 18 L26 0 L70 0 Q84 0 84 14 L84 40 Q84 54 70 54 L26 54 Z" fill="#3DDBD9"/>
+    <circle cx="26" cy="27" r="7" fill="#0B0D10"/>
+    <path d="M44 20 L68 20 M44 34 L62 34" stroke="#0B0D10" stroke-width="7" stroke-linecap="round"/>
+  </g></g>
+</svg>
