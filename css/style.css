@@ -152,6 +152,21 @@
     margin-top:10px;
   }
   .freshness-tag::before{content:'●'; font-size:.55rem;}
+  /* تدريب الوكيل */
+  .agent-train-box{border-top:1px solid var(--line); padding-top:10px; margin-bottom:10px; flex-shrink:0;}
+  .agent-train-box summary{font-size:.8rem; font-weight:800; color:var(--paper); cursor:pointer; padding:4px 0;}
+  .agent-train-sub{font-size:.72rem; color:var(--fog); line-height:1.8; margin:6px 0 8px;}
+  .agent-train-title{font-size:.76rem; font-weight:800; color:var(--signal); margin:12px 0 6px;}
+  .agent-input{
+    width:100%; background:var(--ink); color:var(--paper); border:1px solid var(--line); border-radius:8px;
+    padding:8px; font-family:var(--display); font-size:.8rem; margin-bottom:6px;
+  }
+  .agent-train-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;}
+  .agent-un-item{border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; background:var(--panel);}
+  .agent-un-text{font-size:.82rem; font-weight:700; color:var(--paper); margin-bottom:6px; overflow-wrap:anywhere;}
+  .agent-un-row{display:flex; gap:6px; flex-wrap:wrap; align-items:center;}
+  .agent-un-row select{flex:1; min-width:150px; background:var(--ink); color:var(--paper); border:1px solid var(--line); border-radius:8px; padding:7px; font-family:var(--display); font-size:.74rem;}
+  .agent-test-out{font-size:.76rem; color:var(--fog); line-height:1.9; white-space:pre-wrap;}
   /* أزرار تصدير الرد كصورة */
   .export-bar{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
   .export-btn{

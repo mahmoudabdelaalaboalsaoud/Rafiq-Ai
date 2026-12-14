@@ -94,6 +94,24 @@
       <button id="adminSaveBtn" class="admin-btn admin-btn-primary">💾 حفظ التعديلات</button>
     </div>
 
+    <details class="agent-train-box" id="agentTrainBox">
+      <summary>🧠 تدريب الوكيل (يتعلّم من أسئلة الناس)</summary>
+      <div class="agent-train-sub">الأسئلة اللي الوكيل ماقدرش يفهمها بتتسجّل هنا (على الجهاز ده). اختار له النية الصح وعلّمه، أو اكتب له رد جديد.</div>
+      <div id="agentUnList" class="agent-un-list"></div>
+      <div class="agent-train-title">➕ أضف معلومة جديدة</div>
+      <input id="agentQaQ" class="agent-input" type="text" placeholder="السؤال (زي: ينفع اشتري عربية من معرض؟)">
+      <textarea id="agentQaA" class="agent-input" rows="3" placeholder="الرد اللي عايز الوكيل يقوله"></textarea>
+      <div class="agent-train-actions">
+        <button id="agentQaAdd" class="admin-btn admin-btn-primary">➕ علّمه المعلومة</button>
+        <button id="agentExportBtn" class="admin-btn">📤 تصدير التدريب</button>
+        <button id="agentClearBtn" class="admin-btn admin-btn-warn">🗑️ مسح تدريب الجهاز</button>
+      </div>
+      <div class="agent-train-title">🧪 جرّب الوكيل</div>
+      <input id="agentTestInput" class="agent-input" type="text" placeholder="اكتب جملة وشوف فهمها ازاي">
+      <div id="agentTestOut" class="agent-test-out"></div>
+      <div id="agentTrainReport" class="bulk-import-report"></div>
+    </details>
+
     <div class="bulk-import-box">
       <div class="bulk-import-title">📥 استيراد دفعة إعلانات (من مانوس) ونشرها بضغطة زر</div>
       <textarea id="bulkImportText" class="bulk-import-text" rows="5" dir="ltr" placeholder="الصق هنا الـ JSON اللي مانوس طلّعه (أو اختار الملف من الزرار اللي تحت)"></textarea>
@@ -122,9 +140,12 @@
 <script src="js/core.js"></script>
 <script src="js/prices-data.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/agent-data.js"></script>
+<script src="js/agent.js"></script>
 <script src="js/chat.js"></script>
 <script src="js/share-image.js"></script>
 <script src="js/admin.js"></script>
+<script src="js/agent-admin.js"></script>
 <script>
 if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
 </script>

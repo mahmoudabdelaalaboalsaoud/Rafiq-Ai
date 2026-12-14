@@ -287,6 +287,12 @@ function tryDirectPriceQuery(text){
   const model = findKnownModel(text);
   const year = extractYear(text);
   const km = extractKm(text);
+  // موديل اتلقط بالتقريب بس (مش مكتوب فعلًا) جوه جملة طويلة من غير أي كلمة سعر = غالبًا كلام تاني خالص،
+  // فمندخلوش في فلو الأسعار بالغلط (زي "هو انتوا بتشتغلوا ازاي" اللي كانت بتتفهم "النترا")
+  if(model && findAllKnownModels(text).length === 0){
+    const nn = normalize(text);
+    if(nn.split(/\s+/).filter(Boolean).length > 3 && !/سعر|بكام|كام|اسعار|قيمه|يستاهل/.test(nn)) return null;
+  }
   if(model && year){
     pendingYear = null; // اتحددت السنة صريح في نفس الرسالة، مفيش داعي لأي سنة معلّقة من قبل
     return buildPriceAnswer(model, year, km);
@@ -771,7 +777,7 @@ const SMALL_TALK = [
 ];
 function checkSmallTalk(text){
   const n = normalize(text);
-  for(const s of SMALL_TALK){ if(s.kws.some(k=>n.includes(normalize(k)))) return s.answer; }
+  for(const s of SMALL_TALK){ if(s.kws.some(k=>wordMatch(n, normalize(k)))) return s.answer; }  // كلمة كاملة: "باي" متتلخبطش مع "موبايل"
   return null;
 }
 

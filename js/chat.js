@@ -131,6 +131,9 @@ function respondTo(text){
   const smallTalk = checkSmallTalk(text);
   if(smallTalk) return smallTalk;
 
+  // الوكيل الداخلي: كلام عام ومعلومات ونصايح (بالتشابه مع أمثلة التدريب) قبل الراوتر القديم
+  if(typeof agentPreRoute === 'function'){ const ag = agentPreRoute(text); if(ag) return ag; }
+
   // لو كتب "المصادر" كنص عادي بدل ما يضغط الزرار تحت آخر رد فيه مصادر
   if(/مصادر|روابط الاعلانات|لينكات/.test(normalize(text))){
     if(lastSources && lastSources.length){
@@ -239,9 +242,10 @@ function respondTo(text){
     return `فاهم إن في سنة ${yDetected}، بس مش عارف الموديل والماركة عن أنهي عربية. قولّي مثلاً "كورولا ${yDetected}" أو "سيراتو ${yDetected}" وهرد عليك فورًا بالتفصيل.`;
   }
 
-  return {
+  const generic = {
     text:'مش قد فاهم قصدك بالظبط من الرسالة دي. أنا حاليًا كويس في 3 حاجات: حساب قسط شهري، تقييم سعر سيارة (اكتب الموديل والسنة زي "سيراتو 2015")، أو إجراءات ترخيص ونقل ملكية. جرّب تصيغ سؤالك بأي واحدة من دول وهرد عليك أدق.',
   };
+  return (typeof agentFallback === 'function') ? agentFallback(text, generic) : generic;
 }
 
 function ask(text){
