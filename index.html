@@ -62,40 +62,114 @@
 
 <div id="adminOverlay" class="admin-overlay hidden">
   <div class="admin-panel">
-    <div class="admin-header">
-      <h2>لوحة التحكم بالإعلانات</h2>
-      <button id="adminCloseBtn" class="admin-close">✕</button>
+    <div class="admin-top">
+      <div class="admin-header">
+        <h2>لوحة التحكم</h2>
+        <button id="adminCloseBtn" class="admin-close" aria-label="إغلاق">✕</button>
+      </div>
+      <div id="adminDeniedBox" class="admin-denied-box hidden">
+        تسجيل الدخول اتغيّر أو انتهى. اقفل اللوحة وسجّل دخول تاني من الهيدر.
+      </div>
+      <div id="adminStats" class="admin-stats"></div>
+      <div id="adminTabs" class="admin-tabs" role="tablist">
+        <button class="admin-tab active" data-tab="listings">📋 الإعلانات</button>
+        <button class="admin-tab" data-tab="add">➕ إضافة</button>
+        <button class="admin-tab" data-tab="import">📥 استيراد</button>
+        <button class="admin-tab" data-tab="agent">🧠 الوكيل</button>
+        <button class="admin-tab" data-tab="tools">🛠️ أدوات</button>
+      </div>
     </div>
 
-    <!-- الظهور بتاع اللوحة دي كله متحكَّم فيه من ظهور زرار "⚙️ لوحة التحكم" نفسه في الهيدر
-         (اللي مش بيظهر أصلًا غير للأدمن المسجّل دخول بإيميله)، فمفيش حاجة تانية تتعرض هنا.
-         الصندوق ده مجرد طبقة حماية إضافية لو حصل تضارب حالة غريب (مثلًا لو الأدمن عمل تسجيل
-         خروج من تبويب تاني والصفحة دي لسه فاتحة اللوحة). -->
-    <div id="adminDeniedBox" class="admin-denied-box hidden">
-      تسجيل الدخول اتغيّر أو انتهى. اقفل اللوحة وسجّل دخول تاني من الهيدر.
-    </div>
+    <div id="adminMainContent" class="admin-body">
+      <!-- تبويب الإعلانات: قايمة الموديلات ← السنين ← كروت الإعلانات (تعديل وحذف وحفظ لكل إعلان) -->
+      <section class="admin-pane" data-pane="listings">
+        <div id="adminModelBrowser">
+          <input id="adminSearch" class="admin-input admin-search" type="search" placeholder="ابحث عن موديل (كورولا، سورينتو...)" autocomplete="off">
+          <div class="admin-filters" id="adminFilters">
+            <button class="admin-chip active" data-filter="all">الكل</button>
+            <button class="admin-chip" data-filter="data">عندهم إعلانات</button>
+            <button class="admin-chip" data-filter="stale">محتاجين تحديث</button>
+          </div>
+          <div id="adminModelList" class="admin-model-list"></div>
+        </div>
+        <div id="adminModelView" class="hidden">
+          <div class="admin-model-head">
+            <button id="adminBackBtn" class="admin-btn admin-btn-small">→ كل الموديلات</button>
+            <h3 id="adminModelTitle"></h3>
+          </div>
+          <div id="adminYearChips" class="admin-year-chips"></div>
+          <div class="admin-list-tools">
+            <select id="adminSort" class="admin-input">
+              <option value="newest">الأحدث أولًا</option>
+              <option value="cheap">الأرخص أولًا</option>
+              <option value="expensive">الأغلى أولًا</option>
+            </select>
+            <button id="adminAddHereBtn" class="admin-btn admin-btn-primary">➕ إعلان هنا</button>
+          </div>
+          <div id="adminListingsArea" class="admin-listings-area"></div>
+        </div>
+      </section>
 
-    <div id="adminMainContent">
-    <div class="admin-selectors">
-      <select id="adminBrandSelect"><option value="">اختر الماركة</option></select>
-      <select id="adminModelSelect" disabled><option value="">اختر الموديل</option></select>
-      <select id="adminYearSelect" disabled><option value="">اختر السنة</option></select>
-      <input id="adminNewYearInput" type="number" placeholder="سنة جديدة" class="admin-new-year hidden">
-      <button id="adminNewYearConfirm" class="admin-btn admin-btn-small hidden">تأكيد السنة</button>
-    </div>
+      <!-- تبويب الإضافة السريعة: فورم واحد للإعلان، بيتحفظ وينشر فورًا، ويفضل جاهز لإعلان تاني -->
+      <section class="admin-pane hidden" data-pane="add">
+        <div class="admin-form-title">إضافة إعلان جديد</div>
+        <div class="admin-form-grid">
+          <label class="admin-field full">الموديل
+            <input id="addModel" class="admin-input" list="adminModelDatalist" placeholder="اكتب أو اختار (كورولا، سورينتو...)" autocomplete="off">
+            <datalist id="adminModelDatalist"></datalist>
+          </label>
+          <label class="admin-field">السنة
+            <input id="addYear" class="admin-input" type="number" inputmode="numeric" min="1990" max="2035" placeholder="2022">
+          </label>
+          <label class="admin-field">السعر (جنيه)
+            <input id="addPrice" class="admin-input" type="number" inputmode="numeric" placeholder="1250000">
+          </label>
+          <label class="admin-field">الكيلومترات
+            <input id="addKm" class="admin-input" type="number" inputmode="numeric" placeholder="اتركه فاضي لو مش مذكور">
+          </label>
+          <label class="admin-field">المصدر
+            <input id="addSource" class="admin-input" list="adminSourceDatalist" placeholder="hatla2ee">
+            <datalist id="adminSourceDatalist">
+              <option value="hatla2ee"><option value="dubizzle"><option value="contactcars"><option value="yallamotor">
+              <option value="opensooq"><option value="ellithy"><option value="malekcars"><option value="Cartea">
+              <option value="lam7cars"><option value="facebook"><option value="barakaauto">
+            </datalist>
+          </label>
+          <label class="admin-field full">رابط الإعلان
+            <input id="addUrl" class="admin-input" type="url" dir="ltr" placeholder="https://...">
+          </label>
+          <div class="admin-field full">
+            <span class="admin-label">الملاحظة (الفئة، الدهان، التفاصيل)</span>
+            <div id="addChips" class="admin-chips-row"></div>
+            <textarea id="addNote" class="admin-input" rows="3" placeholder="اضغط على الكلمات الجاهزة فوق أو اكتب بنفسك"></textarea>
+          </div>
+          <label class="admin-field full">التاريخ
+            <input id="addDate" class="admin-input" type="date" dir="ltr">
+          </label>
+        </div>
+        <div class="admin-form-actions">
+          <button id="addSubmit" class="admin-btn admin-btn-primary admin-btn-big">💾 أضف وانشر على الموقع</button>
+          <button id="addUndo" class="admin-btn hidden">↩️ تراجع عن آخر إعلان</button>
+        </div>
+        <div id="addReport" class="admin-add-report"></div>
+      </section>
 
-    <div id="adminListingsArea" class="admin-listings-area">
-      <div class="admin-empty-hint">اختر الماركة والموديل والسنة عشان تشوف وتعدّل الإعلانات.</div>
+      <section class="admin-pane hidden" data-pane="import">
+<div class="bulk-import-box">
+      <div class="bulk-import-title">📥 استيراد دفعة إعلانات (من مانوس) ونشرها بضغطة زر</div>
+      <textarea id="bulkImportText" class="bulk-import-text" rows="5" dir="ltr" placeholder="الصق هنا الـ JSON اللي مانوس طلّعه (أو اختار الملف من الزرار اللي تحت)"></textarea>
+      <div class="bulk-import-actions">
+        <button id="bulkImportBtn" class="admin-btn admin-btn-primary">📥 استورد وانشر على الموقع</button>
+        <label class="admin-btn admin-import-label">📂 اختار ملف JSON واستورده
+          <input id="bulkImportFile" type="file" accept=".json,application/json,text/plain" class="hidden">
+        </label>
+      </div>
+      <div id="bulkImportReport" class="bulk-import-report"></div>
     </div>
+      </section>
 
-    <div id="adminActionsBar" class="admin-actions-bar hidden">
-      <button id="adminAddRowBtn" class="admin-btn">➕ إضافة إعلان جديد</button>
-      <button id="adminCleanYearBtn" class="admin-btn admin-btn-warn">🗑️ احذف الإعلانات الأقدم من 60 يوم (هنا بس)</button>
-      <button id="adminSaveBtn" class="admin-btn admin-btn-primary">💾 حفظ التعديلات</button>
-    </div>
-
-    <details class="agent-train-box" id="agentTrainBox">
-      <summary>🧠 تدريب الوكيل (يتعلّم من أسئلة الناس)</summary>
+      <section class="admin-pane hidden" data-pane="agent">
+<div class="agent-train-box" id="agentTrainBox">
       <div class="agent-train-sub">الأسئلة اللي الوكيل ماقدرش يفهمها بتتسجّل هنا (على الجهاز ده). اختار له النية الصح وعلّمه، أو اكتب له رد جديد.</div>
       <div id="agentUnList" class="agent-un-list"></div>
       <div class="agent-train-title">➕ أضف معلومة جديدة</div>
@@ -110,21 +184,12 @@
       <input id="agentTestInput" class="agent-input" type="text" placeholder="اكتب جملة وشوف فهمها ازاي">
       <div id="agentTestOut" class="agent-test-out"></div>
       <div id="agentTrainReport" class="bulk-import-report"></div>
-    </details>
-
-    <div class="bulk-import-box">
-      <div class="bulk-import-title">📥 استيراد دفعة إعلانات (من مانوس) ونشرها بضغطة زر</div>
-      <textarea id="bulkImportText" class="bulk-import-text" rows="5" dir="ltr" placeholder="الصق هنا الـ JSON اللي مانوس طلّعه (أو اختار الملف من الزرار اللي تحت)"></textarea>
-      <div class="bulk-import-actions">
-        <button id="bulkImportBtn" class="admin-btn admin-btn-primary">📥 استورد وانشر على الموقع</button>
-        <label class="admin-btn admin-import-label">📂 اختار ملف JSON واستورده
-          <input id="bulkImportFile" type="file" accept=".json,application/json,text/plain" class="hidden">
-        </label>
-      </div>
-      <div id="bulkImportReport" class="bulk-import-report"></div>
     </div>
+      </section>
 
-    <div class="admin-footer-tools">
+      <section class="admin-pane hidden" data-pane="tools">
+        <div class="admin-form-title">أدوات الصيانة والنسخ الاحتياطي</div>
+<div class="admin-footer-tools">
       <button id="adminCleanAllBtn" class="admin-btn admin-btn-warn">🧹 تنظيف شامل: احذف كل الإعلانات الأقدم من 60 يوم في كل التطبيق</button>
       <button id="adminUploadFirestoreBtn" class="admin-btn admin-btn-primary">☁️ ارفع البيانات الحالية على Firestore</button>
       <button id="adminExportBtn" class="admin-btn">⬇️ تنزيل نسخة احتياطية (JSON)</button>
@@ -133,7 +198,9 @@
       </label>
       <span id="adminStatusMsg" class="admin-status-msg"></span>
     </div>
+      </section>
     </div>
+    <div id="adminToast" class="admin-toast hidden" role="status"></div>
   </div>
 </div>
 
@@ -146,6 +213,7 @@
 <script src="js/share-image.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/agent-admin.js"></script>
+<script src="js/install.js"></script>
 <script>
 if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
 </script>

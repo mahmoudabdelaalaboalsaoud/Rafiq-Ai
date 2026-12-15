@@ -86,16 +86,20 @@ function saveLocalCache(){
 const adminOverlay = document.getElementById('adminOverlay');
 const adminBtn = document.getElementById('adminBtn');
 const adminCloseBtn = document.getElementById('adminCloseBtn');
-const adminBrandSelect = document.getElementById('adminBrandSelect');
-const adminModelSelect = document.getElementById('adminModelSelect');
-const adminYearSelect = document.getElementById('adminYearSelect');
-const adminNewYearInput = document.getElementById('adminNewYearInput');
-const adminNewYearConfirm = document.getElementById('adminNewYearConfirm');
+const adminStatsEl = document.getElementById('adminStats');
+const adminTabsEl = document.getElementById('adminTabs');
+const adminSearch = document.getElementById('adminSearch');
+const adminFilters = document.getElementById('adminFilters');
+const adminModelBrowser = document.getElementById('adminModelBrowser');
+const adminModelList = document.getElementById('adminModelList');
+const adminModelView = document.getElementById('adminModelView');
+const adminModelTitle = document.getElementById('adminModelTitle');
+const adminBackBtn = document.getElementById('adminBackBtn');
+const adminYearChips = document.getElementById('adminYearChips');
+const adminSort = document.getElementById('adminSort');
+const adminAddHereBtn = document.getElementById('adminAddHereBtn');
 const adminListingsArea = document.getElementById('adminListingsArea');
-const adminActionsBar = document.getElementById('adminActionsBar');
-const adminAddRowBtn = document.getElementById('adminAddRowBtn');
-const adminCleanYearBtn = document.getElementById('adminCleanYearBtn');
-const adminSaveBtn = document.getElementById('adminSaveBtn');
+const adminToastEl = document.getElementById('adminToast');
 const adminCleanAllBtn = document.getElementById('adminCleanAllBtn');
 const adminExportBtn = document.getElementById('adminExportBtn');
 const adminImportInput = document.getElementById('adminImportInput');
@@ -111,12 +115,21 @@ const headerSignOutBtn = document.getElementById('headerSignOutBtn');
 
 let adminCurrentModel = null;
 let adminCurrentYear = null;
-let adminDirty = false; // فيه تعديلات لسه ما اتحفظتش
+let adminDirty = false; // فيه إعلان مفتوح للتعديل ولسه ما اتحفظش
+const adminState = {filter:'all', query:'', sort:'newest', lastAdded:null, addedCount:0};
+let adminToastTimer = null;
 
+function adminToast(msg, isErr){
+  adminToastEl.textContent = msg;
+  adminToastEl.classList.remove('hidden');
+  adminToastEl.classList.toggle('is-error', !!isErr);
+  clearTimeout(adminToastTimer);
+  adminToastTimer = setTimeout(()=>adminToastEl.classList.add('hidden'), 3800);
+}
 function adminStatus(msg, isWarn){
   adminStatusMsg.textContent = msg;
   adminStatusMsg.style.color = isWarn ? 'var(--danger)' : 'var(--signal)';
-  if(msg) setTimeout(()=>{ if(adminStatusMsg.textContent===msg) adminStatusMsg.textContent=''; }, 4000);
+  if(msg){ adminToast(msg, isWarn); setTimeout(()=>{ if(adminStatusMsg.textContent===msg) adminStatusMsg.textContent=''; }, 4000); }
 }
 
 // بيرجع REAL_LISTINGS key الحقيقي لاسم موديل معروض في BRAND_MODELS (زي "إلنترا" اللي المفتاح
@@ -158,29 +171,29 @@ headerLoginBtn.addEventListener('click', async ()=>{
   }catch(e){ alert('تعذر تسجيل الدخول: ' + e.message); }
 });
 headerSignOutBtn.addEventListener('click', async ()=>{
-  if(adminDirty && !confirm('في تعديلات لسه ما اتحفظتش في لوحة التحكم، متأكد عايز تخرج؟')) return;
+  if(adminDirty && !confirm('في إعلان مفتوح للتعديل ولسه ما اتحفظش، متأكد عايز تخرج؟')) return;
   await fbAuth.signOut();
   adminDirty = false;
   adminOverlay.classList.add('hidden'); // لو اللوحة فاتحة وسجّل خروج، نقفلها تلقائيًا
 });
 
+/* ---------------- فتح وقفل اللوحة والتبويبات ---------------- */
 function adminOpen(){
   // فحص دفاعي: زرار اللوحة أصلًا مش ظاهر غير للأدمن، بس لو حصل تضارب حالة (تسجيل خروج من
   // تبويب تاني مثلًا) نتأكد تاني قبل ما نفتح أي بيانات
   const isAdmin = currentUser && (currentUser.email||'').toLowerCase() === ADMIN_EMAIL.toLowerCase();
-  if(!isAdmin){
-    adminOverlay.classList.remove('hidden');
-    adminMainContent.classList.add('hidden');
-    adminDeniedBox.classList.remove('hidden');
-    return;
-  }
-  adminDeniedBox.classList.add('hidden');
-  adminMainContent.classList.remove('hidden');
   adminOverlay.classList.remove('hidden');
-  adminPopulateBrands();
+  adminDeniedBox.classList.toggle('hidden', !!isAdmin);
+  adminMainContent.classList.toggle('hidden', !isAdmin);
+  adminTabsEl.classList.toggle('hidden', !isAdmin);
+  adminStatsEl.classList.toggle('hidden', !isAdmin);
+  if(!isAdmin) return;
+  adminShowTab('listings');
+  adminShowBrowser();
+  adminRefreshAll();
 }
 function adminClose(){
-  if(adminDirty && !confirm('في تعديلات لسه ما اتحفظتش، عايز تقفل من غير ما تحفظ؟')) return;
+  if(adminDirty && !confirm('في إعلان مفتوح للتعديل ولسه ما اتحفظش، عايز تقفل من غير ما تحفظ؟')) return;
   adminOverlay.classList.add('hidden');
   adminDirty = false;
 }
@@ -188,201 +201,403 @@ adminBtn.addEventListener('click', adminOpen);
 adminCloseBtn.addEventListener('click', adminClose);
 adminOverlay.addEventListener('click', (e)=>{ if(e.target===adminOverlay) adminClose(); });
 
-// الموديلات اللي موجودة في البيانات (غالبًا اتضافت بالاستيراد) ومش تابعة لأي ماركة في BRAND_MODELS
-function adminOtherModels(){
-  const known = new Set();
-  Object.values(BRAND_MODELS).forEach(arr=>arr.forEach(d=>known.add(adminResolveModelKey(d))));
-  return Object.keys(REAL_LISTINGS).filter(k=>!known.has(k));
+function adminShowTab(name){
+  adminTabsEl.querySelectorAll('.admin-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  document.querySelectorAll('.admin-pane').forEach(p=>p.classList.toggle('hidden', p.dataset.pane!==name));
+  adminMainContent.scrollTop = 0;
+  if(name==='add') adminPrepareAddForm();
+  if(name==='agent' && typeof agentRenderUnanswered === 'function') agentRenderUnanswered();
 }
-function adminPopulateBrands(){
-  adminBrandSelect.innerHTML = '<option value="">اختر الماركة</option>';
-  Object.keys(BRAND_MODELS).sort((a,b)=>a.localeCompare(b,'ar')).forEach(brand=>{
-    const opt = document.createElement('option');
-    opt.value = brand; opt.textContent = brand;
-    adminBrandSelect.appendChild(opt);
-  });
-  if(adminOtherModels().length){
-    const optOther = document.createElement('option');
-    optOther.value = '__other__'; optOther.textContent = 'موديلات تانية';
-    adminBrandSelect.appendChild(optOther);
+adminTabsEl.addEventListener('click', (e)=>{
+  const b = e.target.closest('.admin-tab');
+  if(b) adminShowTab(b.dataset.tab);
+});
+
+/* ---------------- الإحصائيات وقايمة الموديلات ---------------- */
+function adminAllModels(){
+  const keys = new Set(Object.keys(REAL_LISTINGS));
+  Object.values(BRAND_MODELS).forEach(arr=>arr.forEach(d=>keys.add(adminResolveModelKey(d))));
+  return Array.from(keys).sort((a,b)=>a.localeCompare(b,'ar'));
+}
+function adminModelStats(model){
+  let total = 0, fresh = 0;
+  const years = REAL_LISTINGS[model] || {};
+  for(const y in years) (years[y] || []).forEach(l=>{ total++; if(isListingFresh(l, 60)) fresh++; });
+  return {total, fresh, stale: total - fresh};
+}
+let adminBrandCache = null;
+function adminBrandOf(model){
+  if(!adminBrandCache){
+    adminBrandCache = {};
+    for(const b in BRAND_MODELS) BRAND_MODELS[b].forEach(d=>{ adminBrandCache[adminResolveModelKey(d)] = b; });
   }
-  adminModelSelect.innerHTML = '<option value="">اختر الموديل</option>';
-  adminModelSelect.disabled = true;
-  adminYearSelect.innerHTML = '<option value="">اختر السنة</option>';
-  adminYearSelect.disabled = true;
-  adminNewYearInput.classList.add('hidden');
-  adminNewYearConfirm.classList.add('hidden');
+  return adminBrandCache[model] || '';
+}
+function adminYearsOf(model){
+  return REAL_LISTINGS[model] ? Object.keys(REAL_LISTINGS[model]).map(Number).sort((a,b)=>b-a) : [];
+}
+
+function adminRenderStats(){
+  let total = 0, fresh = 0, needUpdate = 0;
+  Object.keys(REAL_LISTINGS).forEach(m=>{
+    const s = adminModelStats(m);
+    total += s.total; fresh += s.fresh;
+    if(s.total && !s.fresh) needUpdate++;
+  });
+  const stale = total - fresh;
+  const stat = (n, label, cls)=>`<div class="admin-stat ${cls||''}"><b>${n}</b><span>${label}</span></div>`;
+  adminStatsEl.innerHTML = stat(total, 'إعلان') + stat(fresh, 'حديث', 'good') + stat(stale, 'قديم (+60 يوم)', stale ? 'warn' : '') + stat(needUpdate, 'موديل محتاج تحديث', needUpdate ? 'danger' : '');
+}
+
+function adminRenderModelList(){
+  const q = normalize(adminState.query);
+  let models = adminAllModels().map(m=>({m, s:adminModelStats(m), b:adminBrandOf(m)}));
+  models = models.filter(({m, s, b})=>{
+    if(adminState.filter==='data' && !s.total) return false;
+    if(adminState.filter==='stale' && s.fresh > 0) return false;
+    if(q && !normalize(m).includes(q) && !normalize(b).includes(q)) return false;
+    return true;
+  });
+  models.sort((x, y)=> (y.s.total>0) - (x.s.total>0));
+  adminModelList.innerHTML = '';
+  if(!models.length){ adminModelList.innerHTML = '<div class="admin-empty-hint">مفيش موديلات مطابقة.</div>'; return; }
+  models.forEach(({m, s, b})=>{
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'admin-model-item';
+    const left = document.createElement('span');
+    const name = document.createElement('span'); name.className = 'admin-model-name'; name.textContent = m;
+    left.appendChild(name);
+    if(b){ const br = document.createElement('span'); br.className = 'admin-model-brand'; br.textContent = b; left.appendChild(br); }
+    const badges = document.createElement('span'); badges.className = 'admin-model-badges';
+    const add = (txt, cls)=>{ const e = document.createElement('span'); e.className = 'admin-badge ' + cls; e.textContent = txt; badges.appendChild(e); };
+    if(!s.total) add('فاضي', '');
+    else {
+      if(s.fresh) add(s.fresh + ' حديث', 'fresh');
+      if(s.stale) add(s.stale + ' قديم', 'stale');
+      if(!s.fresh) add('محتاج تحديث', 'warn');
+    }
+    btn.append(left, badges);
+    btn.addEventListener('click', ()=> adminOpenModel(m));
+    adminModelList.appendChild(btn);
+  });
+}
+adminSearch.addEventListener('input', ()=>{ adminState.query = adminSearch.value; adminRenderModelList(); });
+adminFilters.addEventListener('click', (e)=>{
+  const c = e.target.closest('.admin-chip'); if(!c) return;
+  adminState.filter = c.dataset.filter;
+  adminFilters.querySelectorAll('.admin-chip').forEach(x=>x.classList.toggle('active', x===c));
+  adminRenderModelList();
+});
+
+function adminShowBrowser(){
+  adminModelView.classList.add('hidden');
+  adminModelBrowser.classList.remove('hidden');
   adminCurrentModel = null; adminCurrentYear = null;
+}
+function adminOpenModel(model, year){
+  adminCurrentModel = model;
+  const years = adminYearsOf(model);
+  adminCurrentYear = year || (years.length ? years[0] : null);
+  adminModelTitle.textContent = model;
+  adminModelBrowser.classList.add('hidden');
+  adminModelView.classList.remove('hidden');
+  adminMainContent.scrollTop = 0;
+  adminRenderYearChips();
   adminRenderListings();
 }
+adminBackBtn.addEventListener('click', ()=>{
+  if(adminDirty && !confirm('في إعلان مفتوح للتعديل ولسه ما اتحفظش، متأكد؟')) return;
+  adminDirty = false;
+  adminShowBrowser();
+  adminRenderModelList();
+});
 
-adminBrandSelect.addEventListener('change', ()=>{
-  const brand = adminBrandSelect.value;
-  adminModelSelect.innerHTML = '<option value="">اختر الموديل</option>';
-  adminYearSelect.innerHTML = '<option value="">اختر السنة</option>';
-  adminYearSelect.disabled = true;
-  adminNewYearInput.classList.add('hidden');
-  adminNewYearConfirm.classList.add('hidden');
-  adminCurrentModel = null; adminCurrentYear = null;
-  adminRenderListings();
-  if(!brand){ adminModelSelect.disabled = true; return; }
-  const models = brand==='__other__' ? adminOtherModels() : (BRAND_MODELS[brand] || []);
-  const seen = new Set();
-  models.forEach(displayName=>{
-    const key = adminResolveModelKey(displayName);
-    if(seen.has(key)) return;
-    seen.add(key);
-    const opt = document.createElement('option');
-    opt.value = key; opt.textContent = key;
-    adminModelSelect.appendChild(opt);
+function adminRenderYearChips(){
+  adminYearChips.innerHTML = '';
+  adminYearsOf(adminCurrentModel).forEach(y=>{
+    const n = (REAL_LISTINGS[adminCurrentModel][y] || []).length;
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = 'admin-chip' + (y===adminCurrentYear ? ' active' : '');
+    c.textContent = `${y} (${n})`;
+    c.addEventListener('click', ()=>{
+      if(adminDirty && !confirm('في إعلان مفتوح للتعديل ولسه ما اتحفظش، متأكد؟')) return;
+      adminDirty = false; adminCurrentYear = y; adminRenderYearChips(); adminRenderListings();
+    });
+    adminYearChips.appendChild(c);
   });
-  adminModelSelect.disabled = false;
-});
-
-adminModelSelect.addEventListener('change', ()=>{
-  const model = adminModelSelect.value;
-  adminCurrentModel = model || null;
-  adminCurrentYear = null;
-  adminYearSelect.innerHTML = '<option value="">اختر السنة</option>';
-  adminNewYearInput.classList.add('hidden');
-  adminNewYearConfirm.classList.add('hidden');
-  adminRenderListings();
-  if(!model){ adminYearSelect.disabled = true; return; }
-  // ملحوظة: منعمدش نعمل REAL_LISTINGS[model] = {} هنا مجرد لاختيار الموديل في القايمة — عشان
-  // مجرد تصفح موديل من غير إضافة أي بيانات فعلية ميسجّلش مفتاح فاضي دايم في البيانات
-  const years = REAL_LISTINGS[model] ? Object.keys(REAL_LISTINGS[model]).map(Number).sort((a,b)=>b-a) : [];
-  years.forEach(y=>{
-    const opt = document.createElement('option');
-    opt.value = y; opt.textContent = y;
-    adminYearSelect.appendChild(opt);
+  const add = document.createElement('button');
+  add.type = 'button'; add.className = 'admin-chip'; add.textContent = '+ سنة جديدة';
+  add.addEventListener('click', ()=>{
+    const v = prompt('اكتب السنة (مثلًا 2023):');
+    const y = Number(toWesternDigits(v || ''));
+    if(!v) return;
+    if(!y || y < 1990 || y > 2035){ adminToast('اكتب سنة صحيحة بين 1990 و2035', true); return; }
+    if(!REAL_LISTINGS[adminCurrentModel]) REAL_LISTINGS[adminCurrentModel] = {};
+    if(!REAL_LISTINGS[adminCurrentModel][y]) REAL_LISTINGS[adminCurrentModel][y] = [];
+    adminCurrentYear = y; adminRenderYearChips(); adminRenderListings();
   });
-  const optNew = document.createElement('option');
-  optNew.value = '__new__'; optNew.textContent = '+ سنة جديدة';
-  adminYearSelect.appendChild(optNew);
-  adminYearSelect.disabled = false;
+  adminYearChips.appendChild(add);
+}
+adminSort.addEventListener('change', ()=>{ adminState.sort = adminSort.value; adminRenderListings(); });
+adminAddHereBtn.addEventListener('click', ()=>{
+  adminShowTab('add');
+  document.getElementById('addModel').value = adminCurrentModel || '';
+  if(adminCurrentYear) document.getElementById('addYear').value = adminCurrentYear;
 });
 
-adminYearSelect.addEventListener('change', ()=>{
-  const val = adminYearSelect.value;
-  if(val === '__new__'){
-    adminNewYearInput.classList.remove('hidden');
-    adminNewYearConfirm.classList.remove('hidden');
-    adminNewYearInput.value = '';
-    adminNewYearInput.focus();
-    adminCurrentYear = null;
-    adminRenderListings();
-    return;
-  }
-  adminNewYearInput.classList.add('hidden');
-  adminNewYearConfirm.classList.add('hidden');
-  adminCurrentYear = val ? Number(val) : null;
-  adminRenderListings();
-});
+/* ---------------- كروت الإعلانات (عرض ← تعديل ← حفظ فوري) ---------------- */
+const ADMIN_TIER_SHORT = {excellent:'فابريكا كاملة', fair:'دهان جزئي', attention:'فيها ملاحظات', unknown:'الحالة غير محددة'};
+const ADMIN_NOTE_CHIPS = ['فابريكا بالكامل','رش جزئي','كسر زيرو','قابل للتفاوض','السعر نهائي','وارد خليجي','أعلى فئة','رخصة سارية','كاش فقط','صيانات توكيل'];
 
-adminNewYearConfirm.addEventListener('click', ()=>{
-  const y = Number(adminNewYearInput.value);
-  if(!y || y < 1990 || y > 2035){ adminStatus('اكتب سنة صحيحة', true); return; }
-  if(!REAL_LISTINGS[adminCurrentModel]) REAL_LISTINGS[adminCurrentModel] = {};
-  if(!REAL_LISTINGS[adminCurrentModel][y]) REAL_LISTINGS[adminCurrentModel][y] = [];
-  const opt = document.createElement('option');
-  opt.value = y; opt.textContent = y;
-  adminYearSelect.insertBefore(opt, adminYearSelect.lastChild);
-  adminYearSelect.value = y;
-  adminNewYearInput.classList.add('hidden');
-  adminNewYearConfirm.classList.add('hidden');
-  adminCurrentYear = y;
-  adminDirty = true;
-  adminRenderListings();
-});
-
-function adminField(labelText, value, onInput, full){
-  const wrap = document.createElement('div');
-  wrap.className = 'admin-field' + (full ? ' full' : '');
-  const label = document.createElement('label');
-  label.textContent = labelText;
-  const inputEl = document.createElement('input');
-  inputEl.value = value==null ? '' : value;
-  inputEl.addEventListener('input', ()=>{ onInput(inputEl.value); adminDirty = true; });
-  wrap.appendChild(label); wrap.appendChild(inputEl);
-  return {wrap, inputEl};
+async function adminPersist(model, okMsg){
+  saveLocalCache();
+  const ok = await saveModelToFirestore(model);
+  adminToast(ok ? okMsg : 'اتحفظ على الجهاز بس، فايربيس مش متاح دلوقتي. جرّب تاني.', !ok);
+  adminRenderStats();
+  return ok;
 }
 
-function adminBuildRow(listing, idx){
-  const row = document.createElement('div');
-  const refreshFreshness = () => {
-    const fresh = isListingFresh(listing, 60);
-    row.className = 'admin-row' + (fresh ? '' : ' is-stale');
-    freshBadge.textContent = fresh ? 'طازج' : 'قديم (+60 يوم)';
-    freshBadge.className = 'admin-freshness ' + (fresh ? 'fresh' : 'stale');
-  };
-
-  row.appendChild(adminField('السعر (جنيه)', listing.price, v=>{ listing.price = Number(v)||0; }).wrap);
-  row.appendChild(adminField('الكيلومترات', listing.km, v=>{ listing.km = v===''?null:Number(v); }).wrap);
-  row.appendChild(adminField('المصدر', listing.source, v=>{ listing.source = v; }).wrap);
-  row.appendChild(adminField('رابط الإعلان', listing.url, v=>{ listing.url = v; }, true).wrap);
-  row.appendChild(adminField('الملاحظة (الفئة/الدهان/التفاصيل)', listing.note, v=>{ listing.note = v; }, true).wrap);
-  row.appendChild(adminField('التاريخ (YYYY-MM-DD أو نص حر)', listing.date, v=>{ listing.date = v; refreshFreshness(); }, true).wrap);
-
-  const footer = document.createElement('div');
-  footer.className = 'admin-row-footer';
-  const freshBadge = document.createElement('span');
-  const delBtn = document.createElement('button');
-  delBtn.className = 'admin-del-btn';
-  delBtn.textContent = '🗑️ حذف';
-  delBtn.addEventListener('click', ()=>{
-    REAL_LISTINGS[adminCurrentModel][adminCurrentYear].splice(idx, 1);
-    adminDirty = true;
-    adminRenderListings();
-  });
-  footer.appendChild(freshBadge);
-  footer.appendChild(delBtn);
-  row.appendChild(footer);
-  refreshFreshness();
-
-  return row;
-}
+function adminDateValue(l){ const t = Date.parse(l.date); return isNaN(t) ? 0 : t; }
 
 function adminRenderListings(){
   adminListingsArea.innerHTML = '';
-  if(!adminCurrentModel || !adminCurrentYear){
-    const hint = document.createElement('div');
-    hint.className = 'admin-empty-hint';
-    hint.textContent = 'اختر الماركة والموديل والسنة عشان تشوف وتعدّل الإعلانات.';
-    adminListingsArea.appendChild(hint);
-    adminActionsBar.classList.add('hidden');
+  adminDirty = false;
+  if(!adminCurrentModel) return;
+  if(!adminCurrentYear){
+    adminListingsArea.innerHTML = '<div class="admin-empty-hint">مفيش سنين مسجّلة للموديل ده لسه.<br>دوس «+ سنة جديدة» فوق وابدأ ضيف إعلانات.</div>';
     return;
   }
-  adminActionsBar.classList.remove('hidden');
-  const arr = REAL_LISTINGS[adminCurrentModel][adminCurrentYear] || [];
+  const arr = (REAL_LISTINGS[adminCurrentModel] && REAL_LISTINGS[adminCurrentModel][adminCurrentYear]) || [];
   if(!arr.length){
-    const hint = document.createElement('div');
-    hint.className = 'admin-empty-hint';
-    hint.textContent = 'مفيش إعلانات مسجّلة هنا لسه. دوس "إضافة إعلان جديد".';
-    adminListingsArea.appendChild(hint);
+    adminListingsArea.innerHTML = '<div class="admin-empty-hint">مفيش إعلانات في السنة دي لسه.<br>دوس «➕ إعلان هنا» وضيف أول إعلان.</div>';
+    return;
   }
-  arr.forEach((listing, idx)=> adminListingsArea.appendChild(adminBuildRow(listing, idx)));
+  const staleCount = arr.filter(l=>!isListingFresh(l, 60)).length;
+  if(staleCount){
+    const bar = document.createElement('div');
+    bar.className = 'admin-empty-hint';
+    bar.style.cssText = 'padding:0 0 12px; text-align:start; display:flex; gap:8px; align-items:center; justify-content:space-between;';
+    const t = document.createElement('span'); t.textContent = `فيه ${staleCount} إعلان قديم (+60 يوم) هنا`;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'admin-btn admin-btn-warn admin-btn-small'; b.textContent = '🧹 احذفهم';
+    b.addEventListener('click', async ()=>{
+      if(!confirm(`هيتحذف ${staleCount} إعلان قديم من ${adminCurrentModel} ${adminCurrentYear}، ويتحفظ فورًا. متأكد؟`)) return;
+      REAL_LISTINGS[adminCurrentModel][adminCurrentYear] = arr.filter(l=>isListingFresh(l, 60));
+      adminRenderYearChips(); adminRenderListings();
+      await adminPersist(adminCurrentModel, `اتحذف ${staleCount} إعلان قديم واتحفظ ✓`);
+    });
+    bar.append(t, b);
+    adminListingsArea.appendChild(bar);
+  }
+  const order = arr.map((l, i)=>i);
+  if(adminState.sort==='cheap') order.sort((a, b)=> arr[a].price - arr[b].price);
+  else if(adminState.sort==='expensive') order.sort((a, b)=> arr[b].price - arr[a].price);
+  else order.sort((a, b)=> adminDateValue(arr[b]) - adminDateValue(arr[a]));
+  order.forEach(i=> adminListingsArea.appendChild(adminBuildCard(arr[i], i)));
 }
 
-adminAddRowBtn.addEventListener('click', ()=>{
-  if(!adminCurrentModel || !adminCurrentYear){ adminStatus('اختر الموديل والسنة الأول', true); return; }
-  if(!REAL_LISTINGS[adminCurrentModel][adminCurrentYear]) REAL_LISTINGS[adminCurrentModel][adminCurrentYear] = [];
-  REAL_LISTINGS[adminCurrentModel][adminCurrentYear].push({price:0, km:null, source:'', note:'', url:'', date:''});
-  adminDirty = true;
-  adminRenderListings();
+function adminBadge(txt, cls){ const e = document.createElement('span'); e.className = 'admin-badge ' + cls; e.textContent = txt; return e; }
+
+function adminBuildCard(listing, idx){
+  const card = document.createElement('div');
+  const fresh = isListingFresh(listing, 60);
+  card.className = 'ad-card' + (fresh ? '' : ' is-stale');
+  const top = document.createElement('div'); top.className = 'ad-top';
+  const price = document.createElement('div'); price.className = 'ad-price';
+  price.innerHTML = `${fmt(listing.price||0)}<small>ج.م</small>`;
+  const badges = document.createElement('div'); badges.className = 'ad-badges';
+  const tier = classifyCondition(listing.note);
+  badges.appendChild(adminBadge(ADMIN_TIER_SHORT[tier] || ADMIN_TIER_SHORT.unknown, tier==='excellent' ? 'fresh' : tier==='attention' ? 'stale' : tier==='fair' ? 'warn' : ''));
+  badges.appendChild(adminBadge(fresh ? 'حديث' : 'قديم', fresh ? 'fresh' : 'stale'));
+  top.append(price, badges);
+  const meta = document.createElement('div'); meta.className = 'ad-meta';
+  meta.textContent = `${listing.km!=null && listing.km!=='' ? fmt(listing.km) + ' كم' : 'الكيلومترات غير محددة'} · ${listing.source || 'مصدر غير محدد'} · ${listing.date || 'بدون تاريخ'}`;
+  card.append(top, meta);
+  if(listing.note){ const n = document.createElement('div'); n.className = 'ad-note'; n.textContent = listing.note; card.appendChild(n); }
+  const actions = document.createElement('div'); actions.className = 'ad-actions';
+  const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'admin-btn'; edit.textContent = '✏️ تعديل';
+  actions.appendChild(edit);
+  if(listing.url){
+    const open = document.createElement('a'); open.className = 'admin-btn'; open.textContent = '↗️ فتح الرابط';
+    open.href = listing.url; open.target = '_blank'; open.rel = 'noopener noreferrer';
+    actions.appendChild(open);
+  }
+  const del = document.createElement('button'); del.type = 'button'; del.className = 'admin-btn admin-btn-danger'; del.textContent = '🗑️ حذف';
+  actions.appendChild(del);
+  card.appendChild(actions);
+
+  del.addEventListener('click', async ()=>{
+    if(!confirm(`حذف إعلان ${fmt(listing.price||0)} ج.م؟ هيتحفظ الحذف فورًا.`)) return;
+    REAL_LISTINGS[adminCurrentModel][adminCurrentYear].splice(idx, 1);
+    adminRenderYearChips(); adminRenderListings();
+    await adminPersist(adminCurrentModel, 'اتحذف الإعلان واتحفظ ✓');
+  });
+  edit.addEventListener('click', ()=>{
+    if(card.querySelector('.ad-form')){ return; }
+    if(adminDirty && !confirm('في إعلان تاني مفتوح للتعديل ولسه ما اتحفظش، تكمل من غير ما تحفظه؟')) return;
+    adminRenderListings();                 // يقفل أي كارت مفتوح قبل ده
+    const target = Array.from(adminListingsArea.querySelectorAll('.ad-card'))
+      .find(c=>c.dataset.idx===String(idx));
+    adminOpenEditForm((target || card), listing, idx);
+  });
+  card.dataset.idx = String(idx);
+  return card;
+}
+
+function adminChipsInto(container, textarea){
+  container.innerHTML = '';
+  const sync = ()=>{ container.querySelectorAll('.admin-chip').forEach(c=>c.classList.toggle('on', textarea.value.includes(c.dataset.val))); };
+  ADMIN_NOTE_CHIPS.forEach(val=>{
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'admin-chip'; c.textContent = val; c.dataset.val = val;
+    c.addEventListener('click', ()=>{
+      let v = textarea.value;
+      if(v.includes(val)) v = v.replace(new RegExp('(؛\\s*)?' + val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), '').replace(/^\s*؛\s*/, '').trim();
+      else v = v ? v.replace(/[؛\s]+$/, '') + '؛ ' + val : val;
+      textarea.value = v; sync(); textarea.dispatchEvent(new Event('input'));
+    });
+    container.appendChild(c);
+  });
+  textarea.addEventListener('input', sync);
+  sync();
+}
+
+function adminOpenEditForm(card, listing, idx){
+  adminDirty = false;
+  const form = document.createElement('div'); form.className = 'ad-form';
+  const grid = document.createElement('div'); grid.className = 'admin-form-grid';
+  const mk = (label, value, opts)=>{
+    const wrap = document.createElement('label'); wrap.className = 'admin-field' + (opts && opts.full ? ' full' : '');
+    wrap.append(label);
+    const inp = document.createElement(opts && opts.area ? 'textarea' : 'input');
+    inp.className = 'admin-input';
+    if(opts && opts.area) inp.rows = 3;
+    if(opts && opts.type) inp.type = opts.type;
+    if(opts && opts.mode) inp.inputMode = opts.mode;
+    if(opts && opts.ltr) inp.dir = 'ltr';
+    inp.value = value == null ? '' : value;
+    inp.addEventListener('input', ()=>{ adminDirty = true; });
+    wrap.appendChild(inp); grid.appendChild(wrap);
+    return inp;
+  };
+  const fPrice = mk('السعر (جنيه)', listing.price, {type:'number', mode:'numeric'});
+  const fKm = mk('الكيلومترات', listing.km, {type:'number', mode:'numeric'});
+  const fSource = mk('المصدر', listing.source, {full:true});
+  const fUrl = mk('رابط الإعلان', listing.url, {full:true, type:'url', ltr:true});
+  const noteWrap = document.createElement('div'); noteWrap.className = 'admin-field full';
+  const noteLabel = document.createElement('span'); noteLabel.className = 'admin-label'; noteLabel.textContent = 'الملاحظة (الفئة، الدهان، التفاصيل)';
+  const chipsRow = document.createElement('div'); chipsRow.className = 'admin-chips-row';
+  const fNote = document.createElement('textarea'); fNote.className = 'admin-input'; fNote.rows = 3; fNote.value = listing.note || '';
+  fNote.addEventListener('input', ()=>{ adminDirty = true; });
+  noteWrap.append(noteLabel, chipsRow, fNote); grid.appendChild(noteWrap);
+  adminChipsInto(chipsRow, fNote);
+  const fDate = mk('التاريخ (YYYY-MM-DD)', listing.date, {full:true, ltr:true});
+  const todayBtn = document.createElement('button'); todayBtn.type = 'button'; todayBtn.className = 'admin-btn admin-btn-small'; todayBtn.textContent = 'تاريخ النهارده';
+  todayBtn.addEventListener('click', ()=>{ fDate.value = new Date().toISOString().slice(0,10); adminDirty = true; });
+  fDate.parentElement.appendChild(todayBtn);
+
+  const actions = document.createElement('div'); actions.className = 'ad-actions';
+  const save = document.createElement('button'); save.type = 'button'; save.className = 'admin-btn admin-btn-primary'; save.textContent = '💾 حفظ ونشر';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'admin-btn'; cancel.textContent = 'إلغاء';
+  actions.append(save, cancel);
+  form.append(grid, actions);
+  card.appendChild(form);
+  form.scrollIntoView({block:'nearest', behavior:'smooth'});
+
+  cancel.addEventListener('click', ()=>{ adminDirty = false; adminRenderListings(); });
+  save.addEventListener('click', async ()=>{
+    const price = Number(fPrice.value);
+    if(!price || price < 30000){ adminToast('اكتب سعر صحيح (30,000 جنيه أو أكتر).', true); fPrice.focus(); return; }
+    const km = fKm.value === '' ? null : Number(fKm.value);
+    const target = REAL_LISTINGS[adminCurrentModel][adminCurrentYear][idx];
+    Object.assign(target, {price, km, source:fSource.value.trim(), url:fUrl.value.trim(), note:fNote.value.trim(), date:fDate.value.trim()});
+    adminDirty = false;
+    adminRenderListings();
+    await adminPersist(adminCurrentModel, 'اتحفظ التعديل ونزل على الموقع ✓');
+  });
+}
+
+/* ---------------- الإضافة السريعة ---------------- */
+const addModelEl = document.getElementById('addModel'), addYearEl = document.getElementById('addYear'),
+      addPriceEl = document.getElementById('addPrice'), addKmEl = document.getElementById('addKm'),
+      addSourceEl = document.getElementById('addSource'), addUrlEl = document.getElementById('addUrl'),
+      addNoteEl = document.getElementById('addNote'), addDateEl = document.getElementById('addDate'),
+      addSubmitEl = document.getElementById('addSubmit'), addUndoEl = document.getElementById('addUndo'),
+      addReportEl = document.getElementById('addReport'), addChipsEl = document.getElementById('addChips');
+
+function adminPrepareAddForm(){
+  const dl = document.getElementById('adminModelDatalist');
+  if(!dl.childElementCount){ adminAllModels().forEach(m=>{ const o = document.createElement('option'); o.value = m; dl.appendChild(o); }); }
+  if(!addDateEl.value) addDateEl.value = new Date().toISOString().slice(0,10);
+  adminChipsInto(addChipsEl, addNoteEl);
+}
+
+addSubmitEl.addEventListener('click', async ()=>{
+  const name = addModelEl.value.trim();
+  const year = Number(toWesternDigits(addYearEl.value));
+  const price = Number(toWesternDigits(addPriceEl.value));
+  if(!name){ adminToast('اكتب اسم الموديل.', true); addModelEl.focus(); return; }
+  if(!year || year < 1990 || year > 2035){ adminToast('اكتب سنة صحيحة (1990 – 2035).', true); addYearEl.focus(); return; }
+  if(!price || price < 30000){ adminToast('اكتب سعر صحيح (30,000 جنيه أو أكتر).', true); addPriceEl.focus(); return; }
+  const model = bulkResolveModel(name, '');
+  if(!REAL_LISTINGS[model] && !confirm(`«${model}» موديل جديد مش موجود قبل كده. تضيفه؟`)) return;
+  const srcRaw = addSourceEl.value.trim();
+  const listing = {
+    price: Math.round(price),
+    km: addKmEl.value === '' ? null : Math.round(Number(toWesternDigits(addKmEl.value))),
+    source: BULK_SOURCE_MAP[srcRaw.toLowerCase()] || BULK_SOURCE_MAP[srcRaw] || srcRaw,
+    note: addNoteEl.value.trim(),
+    url: /^https?:\/\//i.test(addUrlEl.value.trim()) ? addUrlEl.value.trim() : '',
+    date: addDateEl.value || new Date().toISOString().slice(0,10)
+  };
+  if(!REAL_LISTINGS[model]) REAL_LISTINGS[model] = {};
+  if(!REAL_LISTINGS[model][year]) REAL_LISTINGS[model][year] = [];
+  const arr = REAL_LISTINGS[model][year];
+  const dupIdx = listing.url ? arr.findIndex(e=>e.url === listing.url) : arr.findIndex(e=>!e.url && e.price===listing.price && (e.km==null?'':e.km)===(listing.km==null?'':listing.km) && (e.source||'')===listing.source);
+  if(dupIdx >= 0){
+    if(!confirm('الإعلان ده (نفس الرابط أو نفس البيانات) موجود قبل كده. تحدّثه بالبيانات الجديدة؟')) return;
+    arr[dupIdx] = listing;
+    addReportEl.textContent = `اتحدّث الإعلان الموجود: ${model} ${year} — ${fmt(listing.price)} ج.م ✓`;
+  } else {
+    arr.push(listing);
+    adminState.lastAdded = {model, year, listing};
+    adminState.addedCount++;
+    addReportEl.textContent = `اتضاف: ${model} ${year} — ${fmt(listing.price)} ج.م ✓\nاتضاف ${adminState.addedCount} إعلان في الجلسة دي. جاهز للإعلان اللي بعده.`;
+    addUndoEl.classList.remove('hidden');
+  }
+  addSubmitEl.disabled = true;
+  await adminPersist(model, 'اتحفظ ونزل على الموقع ✓');
+  addSubmitEl.disabled = false;
+  // نفضّي بس الحقول اللي بتتغير من إعلان للتاني، ونسيب الموديل والسنة والمصدر والتاريخ
+  addPriceEl.value = ''; addKmEl.value = ''; addUrlEl.value = ''; addNoteEl.value = '';
+  adminChipsInto(addChipsEl, addNoteEl);
+  addPriceEl.focus();
+  adminRefreshAll(true);
+});
+addUndoEl.addEventListener('click', async ()=>{
+  const last = adminState.lastAdded;
+  if(!last) return;
+  const arr = REAL_LISTINGS[last.model] && REAL_LISTINGS[last.model][last.year];
+  const i = arr ? arr.indexOf(last.listing) : -1;
+  if(i < 0){ adminToast('مش لاقي الإعلان ده عشان أتراجع عنه.', true); addUndoEl.classList.add('hidden'); return; }
+  arr.splice(i, 1);
+  adminState.lastAdded = null; adminState.addedCount = Math.max(0, adminState.addedCount - 1);
+  addUndoEl.classList.add('hidden');
+  addReportEl.textContent = `اتراجعت عن إعلان ${last.model} ${last.year} واتحفظ ✓`;
+  await adminPersist(last.model, 'اتلغى آخر إعلان واتحفظ ✓');
+  adminRefreshAll(true);
 });
 
-adminCleanYearBtn.addEventListener('click', async ()=>{
-  if(!adminCurrentModel || !adminCurrentYear) return;
-  const arr = REAL_LISTINGS[adminCurrentModel][adminCurrentYear];
-  const removed = arr.filter(l=>!isListingFresh(l,60)).length;
-  if(!removed){ adminStatus('مفيش إعلانات قديمة هنا.'); return; }
-  if(!confirm(`هيتم حذف ${removed} إعلان عدّى عليهم أكتر من 60 يوم من ${adminCurrentModel} ${adminCurrentYear}، وهيتحفظ فورًا على Firestore. متأكد؟`)) return;
-  REAL_LISTINGS[adminCurrentModel][adminCurrentYear] = arr.filter(l=>isListingFresh(l,60));
-  adminRenderListings();
-  const ok = await saveModelToFirestore(adminCurrentModel);
-  saveLocalCache();
-  adminStatus(ok ? `اتحذف ${removed} إعلان قديم واتحفظ على Firestore ✓` : `اتحذف محليًا بس فايربيس مش متاح دلوقتي.`, !ok);
-});
+// تحديث كل الشاشات بعد أي تغيير كبير (استيراد، إضافة، تنظيف). keepEdit=true لو مش عايزين نقفل كارت مفتوح للتعديل
+function adminRefreshAll(keepEdit){
+  adminBrandCache = null;
+  adminRenderStats();
+  adminRenderModelList();
+  if(adminCurrentModel && !adminModelView.classList.contains('hidden')){
+    adminRenderYearChips();
+    if(!(keepEdit && adminDirty)) adminRenderListings();
+  }
+}
+// اسم قديم لسه بيتنادى عليه من الاستيراد الجماعي واستيراد النسخة الاحتياطية
+function adminPopulateBrands(){ adminRefreshAll(); }
 
 adminCleanAllBtn.addEventListener('click', async ()=>{
   let totalRemoved = 0;
@@ -403,21 +618,8 @@ adminCleanAllBtn.addEventListener('click', async ()=>{
   adminStatus('بيحفظ التنظيف على Firestore...');
   for(const model of affectedModels){ await saveModelToFirestore(model); }
   saveLocalCache();
-  adminRenderListings();
+  adminRefreshAll();
   adminStatus(`اتحذف ${totalRemoved} إعلان قديم من ${affectedModels.length} موديل، واتحفظ على Firestore ✓`);
-});
-
-adminSaveBtn.addEventListener('click', async ()=>{
-  if(!adminCurrentModel){ adminStatus('اختر موديل الأول', true); return; }
-  adminStatus('بيحفظ...');
-  const ok = await saveModelToFirestore(adminCurrentModel);
-  saveLocalCache();
-  if(ok){
-    adminDirty = false;
-    adminStatus(`اتحفظ "${adminCurrentModel}" بنجاح على Firestore ✓ — هيظهر لكل زوار الشات.`);
-  } else {
-    adminStatus('اتحفظ في الكاش المحلي بس (فايربيس مش متاح دلوقتي)، جرّب تاني لما النت يرجع.', true);
-  }
 });
 
 // رفع أولي: بيبعت كل موديل موجود في REAL_LISTINGS دلوقتي (سواء النسخة المكتوبة جوه الكود، أو
@@ -456,9 +658,8 @@ adminImportInput.addEventListener('change', (e)=>{
       if(!confirm('هيتم استبدال كل بيانات الإعلانات الحالية بالنسخة المستوردة دي. متأكد؟')) return;
       for(const k in REAL_LISTINGS) delete REAL_LISTINGS[k];
       Object.assign(REAL_LISTINGS, parsed);
-      adminDirty = true;
       adminPopulateBrands();
-      adminStatus('اتستوردت النسخة الاحتياطية بنجاح ✓ — دوس "حفظ التعديلات" عشان تثبّتها.');
+      adminStatus('اتستوردت النسخة الاحتياطية ✓ — دوس «ارفع البيانات الحالية على Firestore» عشان تنزل على الموقع.');
     }catch(err){
       adminStatus('ملف غير صالح: ' + err.message, true);
     }
