@@ -148,6 +148,7 @@ function updateHeaderAuthView(user){
     headerLoginBtn.classList.remove('hidden');
     headerUserChip.classList.add('hidden');
     adminBtn.classList.add('hidden');
+    document.body.classList.remove('is-admin');
     return;
   }
   headerLoginBtn.classList.add('hidden');
@@ -157,6 +158,7 @@ function updateHeaderAuthView(user){
 
   const isAdmin = (user.email||'').toLowerCase() === ADMIN_EMAIL.toLowerCase();
   adminBtn.classList.toggle('hidden', !isAdmin);
+  document.body.classList.toggle('is-admin', isAdmin);   // عناصر الأدمن فقط (زي نسخ HTML للمقالة)
 }
 
 if(firebaseReady){

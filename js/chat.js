@@ -1,5 +1,6 @@
 /* ---------------- UI rendering ---------------- */
 function addRow(role, content){
+  if(role === 'bot' && typeof content === 'object') sortListingsAscending(content);   // دايمًا من الأرخص للأغلى
   if(introBlock) introBlock.remove();
   const row = document.createElement('div');
   row.className = 'msg-row ' + role;
@@ -132,6 +133,9 @@ function respondTo(text){
   if(smallTalk) return smallTalk;
 
   // الوكيل الداخلي: كلام عام ومعلومات ونصايح (بالتشابه مع أمثلة التدريب) قبل الراوتر القديم
+  // ذكاء الأسعار الأول (متابعة السياق: أرخص/فابريكا بس/تحت كذا، حكم صفقة بالأرقام، سلّم السنين، قسط آخر عربية)
+  // وبعده الوكيل العام (كلام ونصايح) — عشان "اقل سعر" بعد قايمة إعلانات تتفهم فلتر مش سؤال تفاوض
+  if(typeof agentInsights === 'function'){ const ins = agentInsights(text); if(ins) return ins; }
   if(typeof agentPreRoute === 'function'){ const ag = agentPreRoute(text); if(ag) return ag; }
 
   // لو كتب "المصادر" كنص عادي بدل ما يضغط الزرار تحت آخر رد فيه مصادر

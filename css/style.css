@@ -391,3 +391,7 @@
   .install-actions{display:flex; gap:8px; margin-inline-start:auto;}
   .install-actions button{min-height:42px; border-radius:11px; padding:0 16px; font-family:var(--display); font-size:.82rem; font-weight:800; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--fog);}
   .install-actions .install-go{background:var(--signal); color:var(--ink); border-color:var(--signal);}
+
+  /* عناصر للأدمن بس (بتظهر لما body عليه is-admin) */
+  .admin-only{display:none !important;}
+  body.is-admin .admin-only{display:inline-block !important;}

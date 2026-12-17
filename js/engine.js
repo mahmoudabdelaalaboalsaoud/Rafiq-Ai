@@ -219,10 +219,12 @@ function findUntrackedBrand(text){
 // فوق كل كارت إعلان (زي "تويوتا كورولا 2022")، مش بس اسم الموديل لوحده من غير ماركة
 function brandOfModel(model){
   for(const b in BRAND_MODELS){ if(BRAND_MODELS[b].includes(model)) return b; }
+  const nm = normalize(model);
+  for(const b in BRAND_MODELS){ if(BRAND_MODELS[b].some(d=>normalize(d) === nm || (findKnownModel(d) || d) === model)) return b; }
   return null;
 }
 function findKnownModel(text){
-  const n = normalize(text);
+  const n = normalize(text).replace(/(?:^|\s)(?:ال)?(?:مليون|مليونين|مليار)\S*/g, ' ');   // "1.2 مليون" مش موديل "ليون"
   for(const key in REAL_LISTINGS){ if(n.includes(normalize(key))) return key; }
   for(const key in BASE_PRICES){ if(n.includes(normalize(key))) return key; }
   for(const key of KNOWN_MODELS){ if(n.includes(normalize(key))) return MODEL_ALIASES[key] || key; }
@@ -245,7 +247,7 @@ function findKnownModel(text){
 // بيرجع كل الموديلات المذكورة في نفس الرسالة (مش أول واحد بس زي findKnownModel) — أساس فهم
 // أسئلة المقارنة ("كورولا 2022 ولا سيراتو 2022 ايه احسن؟") من غير ما نحتاج المستخدم يسأل عن كل موديل لوحده
 function findAllKnownModels(text){
-  const n = normalize(text);
+  const n = normalize(text).replace(/(?:^|\s)(?:ال)?(?:مليون|مليونين|مليار)\S*/g, ' ');
   const raw = []; // كل التطابقات الخام قبل الفلترة: {key, resolved, pos, len}
   const consider = (key) => {
     const nk = normalize(key);
@@ -312,6 +314,60 @@ function tryDirectPriceQuery(text){
 }
 // يعرض كل إعلان حقيقي لوحده كارت مستقل (مش مجمّع في فئات) — أوضح للمستخدم إنه شايف إعلانات فعلية
 // وليها روابط حقيقية، مش تصنيف آلي مجمّع بيضيّع تفاصيل كل إعلان على حدة
+
+// ---- حالة الدهان "زي ما هي في الإعلان": بنطلّع الجزء اللي بيتكلم عن الدهان/الفابريكا من الملاحظة بنصه،
+// وبنختصره بس لو طويل من غير داعي. لو الإعلان ماتكلمش عن الدهان خالص بنرجع null.
+function agentHasPaintWord(n){
+  if(/كسر\s+زيرو|بدون\s+(?:اي\s+)?(?:رش|دهان)|مفيش\s+(?:رش|دهان)|مفيهاش\s+(?:رش|دهان)/.test(n)) return true;
+  return n.split(/\s+/).some(w=>{
+    // "رش" كلمة قصيرة: مانشيلش منها حرف الواو (عشان "ورشة" مش "و + رشة")، وبنقبل بس ال/ب/ل قدامها
+    const short = w.replace(/^(?:وال|بال|ال|ب|ل)(?=.{2,})/, '');
+    if(short === 'رش' || short === 'رشه' || short === 'رشات' || short === 'رشتين') return true;
+    const stem = w.replace(/^(?:وال|بال|ال|و|ب|ل)(?=.{2,})/, '');
+    return stem.startsWith('فابريك') || stem.startsWith('فبريك') || stem.startsWith('مرشوش') || stem.startsWith('دهان') || stem.startsWith('مدهون') || stem.startsWith('صبغ') || stem.startsWith('طلاء');
+  });
+}
+function shortenPhrase(txt, max){
+  txt = String(txt).replace(/\s+/g, ' ').replace(/^[\s،,:؛\-–]+|[\s،,:؛\-–]+$/g, '');
+  if(txt.length <= max) return txt;
+  const cut = txt.slice(0, max - 1);
+  const sp = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('،'));
+  return (sp > max * 0.55 ? cut.slice(0, sp) : cut).replace(/[\s،,]+$/, '') + '…';
+}
+function paintPhrase(note, max){
+  max = max || 64;
+  const raw = String(note || '').trim();
+  if(!raw) return null;
+  const segs = raw.split(/[؛;\n|•]+/).map(s=>s.trim()).filter(Boolean);
+  let hits = segs.filter(s=>agentHasPaintWord(normalize(s)));
+  if(!hits.length) hits = segs.filter(s=>/حادث|حوادث|خبط|لحام|ساقط|تعديل|ضرب/.test(normalize(s)));
+  if(!hits.length) return null;
+  // جملة طويلة فيها كلام تاني: ناخد بس الأجزاء اللي فيها كلمة الدهان
+  hits = hits.map(s=>{
+    // لو الجزء فيه فواصل وكلام تاني (صيانة، رخصة...) نسيب بس الأجزاء اللي بتتكلم عن الدهان
+    const parts = s.split(/\s*[،,]\s*/).filter(Boolean);
+    if(parts.length < 2) return s;
+    const sel = parts.filter(p=>agentHasPaintWord(normalize(p)));
+    return sel.length ? sel.join('، ') : s;
+  });
+  return shortenPhrase(hits.slice(0, 2).join('، '), max);
+}
+
+
+// ترتيب إعلانات أي رد من الأرخص للأغلى (إلا لو الرد نفسه طلب ترتيب تاني صراحة، زي "أقل كيلومترات")
+function sortListingsAscending(content){
+  if(!content || typeof content !== 'object' || !Array.isArray(content.card) || content.keepOrder) return content;
+  const pos = [], items = [];
+  content.card.forEach((c, i)=>{ if(c && c.listing){ pos.push(i); items.push(c); } });
+  if(items.length < 2) return content;
+  const val = (c)=> c.priceNum != null ? c.priceNum : (Number(toWesternDigits(String(c.price || '')).replace(/[^\d]/g, '')) || 0);
+  const sorted = [...items].sort((a, b)=>val(a) - val(b));
+  pos.forEach((p, k)=>{ content.card[p] = sorted[k]; });
+  items.forEach(c=>{ c.cheapest = false; });
+  sorted[0].cheapest = true;
+  return content;
+}
+
 function buildListingRows(listings, model, year){
   const tagged = listings.map(x => ({...x, tier: classifyCondition(x.note)}));
   const sorted = [...tagged].sort((a,b)=>a.price-b.price);
@@ -339,8 +395,12 @@ function buildListingRows(listings, model, year){
       tier: x.tier,
       title,
       km: x.km!=null ? fmt(x.km)+' كم' : 'غير محدد',
-      condition: TIER_LABELS[x.tier],
+      condition: paintPhrase(x.note) || (x.tier === 'unknown' ? 'الدهان غير مذكور' : TIER_LABELS[x.tier]),
       category: category || 'الفئة غير مذكورة',
+      priceNum: x.price,
+      kmNum: x.km != null ? x.km : null,
+      categoryRaw: category || '',
+      sourceName: x.source || '',
       license: license || 'غير مذكورة',
       price: fmt(x.price)+' ج.م',
       flags,
@@ -440,10 +500,12 @@ function buildPriceAnswer(model, year, km){
       priceLabel: 'رينج الأسعار في الإعلانات المعروضة',
       priceValue: ltrRange(fmt(a.min), fmt(a.max)) + ' ج.م',
       kmLabel: 'رينج العدادات في نفس الإعلانات',
-      kmValue: a.kmRange ? (ltrRange(fmt(a.kmRange[0]), fmt(a.kmRange[1])) + ' كم') : 'غير محددة بالإعلانات'
+      kmValue: a.kmRange ? (ltrRange(fmt(a.kmRange[0]), fmt(a.kmRange[1])) + ' كم') : 'غير محددة بالإعلانات',
+      min: a.min, max: a.max, kmRange: a.kmRange || null
     };
 
     return {
+      meta: {model, year, brand: brandOfModel(model), n: a.n},
       text: `لقيت ${a.n} إعلان حقيقي لـ ${model} موديل ${year}:`,
       card:[
         rangeHero,
