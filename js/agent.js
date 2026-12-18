@@ -134,7 +134,7 @@ function agentRunAction(id, text){
   if(act === 'loan') return startLoanFlow();
   if(act === 'price'){
     if(m && y) return buildPriceAnswer(m, y, extractKm(text));
-    if(m){ flow = {type:'price', step:1, data:{model:m}}; return PRICE_STEPS[1].ask; }
+    if(m){ flow = {type:'price', step:1, data:{model:m}}; return PRICE_STEPS[1].ask + agentYearsHint(m); }
     return startPriceFlow();
   }
   if(act === 'budget'){

@@ -326,7 +326,7 @@ function tryDirectPriceQuery(text){
       return buildPriceAnswer(model, y, km);
     }
     flow = {type:'price', step:1, data:{model, km}};
-    return `تمام، ${model}. ` + PRICE_STEPS[1].ask;
+    return `تمام، ${model}. ` + PRICE_STEPS[1].ask + agentYearsHint(model);
   }
   return null;
 }

@@ -223,5 +223,73 @@ function agentContextActions(text){
 }
 
 function agentInsights(text){
-  return agentContextActions(text) || agentDealVerdict(text) || agentYearLadder(text) || agentListFollowUp(text);
+  return agentCoverage(text) || agentContextActions(text) || agentDealVerdict(text) || agentYearLadder(text) || agentListFollowUp(text);
+}
+
+/* ---------- 0) أسئلة التغطية: "عندك كام موديل/سنة للسيراتو؟" و"عندك كام إعلان؟" ---------- */
+function agentCoverage(text){
+  const n = normalize(text);
+  if(!/(?:كم|كام)/.test(n)) return null;
+  if(!/(?:عندك|عندكم|عندكوا|معاك|متاح|متوفر|موجود|بتغطي|بتعرض)/.test(n)) return null;
+  if(/بكام|سعر|قسط|اشتري|ميزانيه|مليون|جنيه/.test(n)) return null;      // ده سؤال سعر مش سؤال تغطية
+  const model = findAllKnownModels(text)[0] || (flow && flow.data && flow.data.model) || lastModel || null;
+  if(model && REAL_LISTINGS[model]){
+    const rows = [];
+    let total = 0;
+    Object.keys(REAL_LISTINGS[model]).map(Number).sort((a, b)=>b - a).forEach(y=>{
+      const l = getFreshListings(model, y) || [];
+      if(l.length){ total += l.length; rows.push([`${y}`, `${l.length === 1 ? 'إعلان واحد' : l.length + ' إعلان'} — وسيط ${fmt(agentMedian(l.map(x=>x.price)))} ج.م`]); }
+    });
+    if(!rows.length) return `معنديش دلوقتي إعلانات حديثة (أقل من 60 يوم) لـ ${model}. اتعمل عليه إعلانات قبل كده بس عدّى عليها وقت طويل، فمش هعرضلك أرقام قديمة.`;
+    return {
+      text: `عندي ${total === 1 ? 'إعلان واحد' : total + ' إعلان'} حقيقي حديث لـ ${model} في ${rows.length === 1 ? 'سنة واحدة' : rows.length + ' سنين'}:`,
+      card: rows,
+      note: `اكتب السنة اللي تهمك (مثلًا «${model} ${Math.max(...rows.map(r=>Number(r[0])))}») وأجيبلك كل الإعلانات ورينج الأسعار والعدادات.`
+    };
+  }
+  // سؤال عام: كام إعلان وكام موديل في الموقع كله
+  const per = [];
+  let total = 0;
+  Object.keys(REAL_LISTINGS).forEach(m=>{
+    let c = 0;
+    Object.keys(REAL_LISTINGS[m]).forEach(y=>{ c += (getFreshListings(m, Number(y)) || []).length; });
+    if(c){ per.push([m, c]); total += c; }
+  });
+  per.sort((a, b)=>b[1] - a[1]);
+  return {
+    text: `عندي دلوقتي ${total} إعلان حقيقي حديث (أقل من 60 يوم) في ${per.length} موديل. أكتر الموديلات إعلانات:`,
+    card: per.slice(0, 8).map(([m, c])=>[m, c + ' إعلان']),
+    note: 'اكتب الموديل والسنة (زي «كورولا 2022»)، أو اسأل «عندك كام سنة للسيراتو؟»، وأجيبلك التفاصيل.'
+  };
+}
+
+// اعتراض أو إحباط من المستخدم ("شكلك بتفهمش") — مينفعش نرد عليه بنفس السؤال تاني
+function agentComplaint(text){
+  const n = normalize(text);
+  return /بتفهمش|مش بتفهم|مش فاهمني|شكلك (?:مش|بتفهم)|غبي|بتهرج|ردك (?:سيء|غلط)|كلامك غلط|ده غلط|مش ده اللي|ايه الهبل|انت ايه|مفيش فايده/.test(n);
+}
+const AGENT_FLOW_HELP = 'معلش، يمكن أنا اللي مفهمتش قصدك. اكتب طلبك في رسالة واحدة كاملة، زي:\n• «سيراتو 2015 عداد 90 الف» لسعر عربية\n• «عندك كام سنة للسيراتو؟» لمعرفة المتاح\n• «معايا 500 الف اشتري ايه» لاقتراحات\n• «احسب قسط» للتقسيط';
+
+// بيمنع الفلو من تكرار نفس السؤال للأبد: بعد تكرار تاني بنقفل الفلو ونوضّح بدل ما نلف في دايرة
+function agentFlowGuard(reply){
+  if(!flow) return reply;
+  if(typeof reply === 'string' && reply === flow._last){
+    flow._fails = (flow._fails || 0) + 1;
+    if(flow._fails >= 2){ flow = null; return AGENT_FLOW_HELP; }
+  } else { flow._fails = 0; }
+  if(flow) flow._last = typeof reply === 'string' ? reply : null;
+  return reply;
+}
+
+// تلميح بالسنين المتاحة (من الإعلانات الحديثة) جنب سؤال "سنة الصنع كام؟"، عشان المستخدم يختار من اللي عندي فعلًا
+function agentYearsHint(model){
+  try{
+    if(!REAL_LISTINGS[model]) return '';
+    const ys = [];
+    Object.keys(REAL_LISTINGS[model]).map(Number).sort((a, b)=>b - a).forEach(y=>{
+      const c = (getFreshListings(model, y) || []).length;
+      if(c) ys.push(`${y} (${c})`);
+    });
+    return ys.length ? `\n(المتاح عندي إعلانات حديثة لسنين: ${ys.join('، ')})` : '';
+  }catch(e){ return ''; }
 }

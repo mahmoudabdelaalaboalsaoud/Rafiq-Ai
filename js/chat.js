@@ -111,6 +111,9 @@ function respondTo(text){
     // الرد العام لـ looksConfused ("لسه مستني ردّك") مش مناسب هنا لأنه بيوحي إن المستخدم لسه مجاوبش خالص،
     // فده بيزوّد الإحباط بدل ما يوضّح. بدل كده بنعتذر ونوضّح إن المعلومة دي محتاجة تتكرر في نفس الرسالة.
     const looksLikeAlreadyTold = /قلتلك|قلت لك|قلته لك|قلتها|إنت مسمعتش|مش سامعني/.test(n0);
+    // أسئلة التغطية ("عندك كام موديل/سنة؟") بتتجاوب والفلو يفضل شغال، واعتراض المستخدم ("شكلك بتفهمش") بيقفل الفلو ويوضّح
+    if(typeof agentCoverage === 'function' && !looksLikeCancel){ const cov = agentCoverage(text); if(cov) return cov; }
+    if(typeof agentComplaint === 'function' && agentComplaint(text)){ flow = null; return AGENT_FLOW_HELP; }
     if(looksLikeAlreadyTold && !looksLikeCancel && !looksLikeOtherIntent){
       const pending = flow.type==='loan' ? LOAN_STEPS[flow.step].ask : PRICE_STEPS[flow.step].ask;
       return `معلش، مقدرتش ألقط الإجابة دي في رسالة قبل كده. تحب تكتبها تاني هنا لوحدها؟ اللي محتاجه بالظبط: "${pending}"`;
@@ -125,8 +128,8 @@ function respondTo(text){
     }
   }
   // active multi-turn flow takes priority
-  if(flow && flow.type==='loan') return handleLoanStep(text);
-  if(flow && flow.type==='price') return handlePriceStep(text);
+  if(flow && flow.type==='loan') return agentFlowGuard(handleLoanStep(text));
+  if(flow && flow.type==='price') return agentFlowGuard(handlePriceStep(text));
 
   // كلام عام (تحية/شكر/سؤال عن الإمكانيات) — رد سريع من غير ما يدخل في منطق الموديلات
   const smallTalk = checkSmallTalk(text);
