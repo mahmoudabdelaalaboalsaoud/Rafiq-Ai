@@ -218,9 +218,12 @@ async function shareRenderBlob(content){
   return new Promise((res, rej)=> canvas.toBlob(b=> b ? res(b) : rej(new Error('تعذّر إنشاء الصورة')), 'image/png'));
 }
 
+// بيقرا/يكتب نص الزرار (اللابل بس، من غير ما يمسح الأيقونة)
+function shareBtnLabel(btn, text){ const el = btn.querySelector('.ex-lb') || btn; if(text === undefined) return el.textContent; el.textContent = text; }
+
 async function exportAnswerImage(content, mode, btn){
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = '⏳ بجهّز الصورة...';
+  const label = shareBtnLabel(btn);
+  btn.disabled = true; shareBtnLabel(btn, 'بجهّز الصورة...');
   let done = label;
   try{
     const blob = await shareRenderBlob(content);
@@ -233,11 +236,11 @@ async function exportAnswerImage(content, mode, btn){
       const a = document.createElement('a'); a.href = url; a.download = file.name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(()=>URL.revokeObjectURL(url), 5000);
-      done = '✓ اتحفظت في التحميلات';
+      done = '✓ اتحفظت';
     }
-  }catch(err){ console.error(err); done = '⚠️ حصلت مشكلة، جرّب تاني'; }
-  btn.textContent = done; btn.disabled = false;
-  if(done !== label) setTimeout(()=>{ btn.textContent = label; }, 2600);
+  }catch(err){ console.error(err); done = '⚠️ مشكلة، جرّب تاني'; }
+  shareBtnLabel(btn, done); btn.disabled = false;
+  if(done !== label) setTimeout(()=>{ shareBtnLabel(btn, label); }, 2600);
 }
 
 /* ---------- نسخ كنص (للجميع): نفس ترتيب الصورة، سطر مختصر لكل إعلان ---------- */
@@ -267,7 +270,78 @@ function shareBuildText(content){
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/* ---------- نسخ HTML لمقالة (للأدمن فقط): منسّق وجاهز للصق في موقع لمح كارز ---------- */
+/* ---------- صورة غلاف المقالة (للأدمن): العنوان + رينج الأسعار + رينج العدادات فقط، 1200×630 ---------- */
+async function shareRenderCoverBlob(content){
+  try{
+    await Promise.all(['900 40px Cairo','800 30px Cairo','700 30px Cairo'].map(f=>document.fonts.load(f)));
+    await document.fonts.ready;
+  }catch(e){}
+  const W = 1200, H = 630, P = 70, inner = W - 2 * P;
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const C = {
+    paper: shareCss('--paper', '#EDEEF0'), fog: shareCss('--fog', '#8B93A1'), signal: shareCss('--signal', '#3DDBD9'), signalDim: shareCss('--signal-dim', '#173F3E')
+  };
+  const font = (size, weight)=>{ ctx.font = `${weight} ${size}px ${SHARE_FONT}`; };
+  const measure = (t, size, weight)=>{ font(size, weight); return ctx.measureText(t).width; };
+  const wrap = (t, maxW, size, weight)=>{
+    font(size, weight); const out = []; let line = '';
+    String(t).split(/\s+/).filter(Boolean).forEach(w=>{ const x = line ? line + ' ' + w : w; if(!line || ctx.measureText(x).width <= maxW) line = x; else { out.push(line); line = w; } });
+    if(line) out.push(line); return out;
+  };
+  // خلفية متدرجة داكنة بنفس هوية الموقع + خط سيان جانبي
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#0B0D10'); g.addColorStop(1, '#123B3A');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = C.signal; ctx.fillRect(W - 14, 0, 14, H);
+  ctx.textBaseline = 'alphabetic'; ctx.direction = 'rtl'; ctx.textAlign = 'right';
+  const xR = W - P - 14;
+  // العنوان: أكبر خط ممكن يتحط في سطر أو سطرين (ومن غير ما كلمة واحدة تفضل لوحدها في السطر التاني)
+  const title = shareTitleOf(content) + ' في مصر';
+  let tSize = 50, lines = wrap(title, inner, 50, 900);
+  for(const z of [78, 72, 66, 60, 54, 50]){
+    const l = wrap(title, inner, z, 900);
+    if(l.length === 1 || (l.length === 2 && l[1].split(' ').length >= 2)){ tSize = z; lines = l; break; }
+    if(l.length <= 2){ tSize = z; lines = l; }
+  }
+  ctx.fillStyle = C.paper; font(tSize, 900);
+  let y = 48 + tSize * 0.95;
+  lines.slice(0, 2).forEach(l=>{ ctx.fillText(l, xR, y); y += tSize * 1.18; });
+  // رينج الأسعار ورينج العدادات: صندوقين بارتفاع محسوب بحيث الأرقام تبقى جوّاهم دايمًا
+  const hero = shareHeroOf(content);
+  const rows = hero ? [[shareText(hero.priceLabel), shareText(hero.priceValue)], [shareText(hero.kmLabel), shareText(hero.kmValue)]] : [];
+  const boxTop = Math.max(y - tSize * 0.35, 150), gap = 18;
+  const boxH = rows.length ? (H - 36 - boxTop - gap * (rows.length - 1)) / rows.length : 0;
+  rows.forEach(([label, value], i)=>{
+    const ry = boxTop + i * (boxH + gap);
+    ctx.fillStyle = 'rgba(61,219,217,.12)'; shareRoundRect(ctx, P, ry, inner, boxH, 22); ctx.fill();
+    ctx.strokeStyle = 'rgba(61,219,217,.5)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = C.signal; font(27, 700); ctx.fillText(label, xR - 26, ry + 40);
+    const maxV = Math.max(40, Math.min(84, boxH - 78));
+    let vSize = 40; for(const z of [84, 78, 72, 66, 60, 54, 48, 44, 40]){ if(z > maxV) continue; vSize = z; if(measure(value, z, 900) <= inner - 60) break; }
+    ctx.fillStyle = C.paper; font(vSize, 900); ctx.fillText(value, xR - 26, ry + 40 + 14 + vSize * 0.92);
+  });
+  return new Promise((res, rej)=> canvas.toBlob(b=> b ? res(b) : rej(new Error('تعذّر إنشاء الصورة')), 'image/png'));
+}
+async function exportCoverImage(content, btn){
+  const label = shareBtnLabel(btn);
+  btn.disabled = true; shareBtnLabel(btn, 'بجهّز الغلاف...');
+  let done = label;
+  try{
+    const blob = await shareRenderCoverBlob(content);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'carzan-cover-' + new Date().toISOString().slice(0,10) + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+    done = '✓ اتحفظ';
+  }catch(err){ console.error(err); done = '⚠️ مشكلة'; }
+  shareBtnLabel(btn, done); btn.disabled = false;
+  setTimeout(()=>{ shareBtnLabel(btn, label); }, 2600);
+}
+
+/* ---------- نسخ كمقالة (HTML) للأدمن: متجاوبة من غير media queries ----------
+   الإعلانات كروت مرنة (flex-wrap) بدل جدول، فبتتعرض سليمة من عرض 320px لحد الكمبيوتر، ومفيش حاجة بتتقطع.
+   كل الستايل inline عشان محررات المواقع اللي بتشيل <style>. الخط Cairo مع بدائل آمنة. */
 function shareEsc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function shareBuildHtml(content){
   const title = shareTitleOf(content);
@@ -275,50 +349,41 @@ function shareBuildHtml(content){
   const hero = shareHeroOf(content);
   const items = shareListingsOf(content);
   const today = new Date().toISOString().slice(0, 10);
-  const th = 'style="background:#0b4f4e;color:#ffffff;padding:10px 8px;border:1px solid #cfd8dc;text-align:right;font-size:14px;"';
-  const td = (i)=>`style="padding:10px 8px;border:1px solid #cfd8dc;text-align:right;font-size:14px;vertical-align:top;${i % 2 ? 'background:#f5fafa;' : ''}"`;
-  const rows = items.map((it, i)=>{
+  const FF = "font-family:'Cairo','Segoe UI',Tahoma,Arial,sans-serif;";
+  const box = (label, value)=>`<div style="flex:1 1 260px;min-width:0;padding:14px 16px;background:#e8f7f6;border:1px solid #3ddbd9;border-radius:12px;text-align:center;"><div style="font-size:.85em;color:#0b6e6c;margin-bottom:4px;font-weight:600;">${shareEsc(label)}</div><div style="font-size:1.35em;font-weight:900;color:#0b3b3a;line-height:1.6;overflow-wrap:anywhere;">${shareEsc(value)}</div></div>`;
+  const field = (k, v)=>`<span style="white-space:normal;"><b style="color:#0b6e6c;font-weight:700;">${k}:</b> ${v}</span>`;
+  const cards = items.map(it=>{
     const src = shareSourceName(it);
     const link = it.source && it.source.url && /^مشاهدة الإعلان/.test(sharePlain(it.source.label || ''));
-    const srcCell = src ? (link ? `<a href="${shareEsc(it.source.url)}" target="_blank" rel="nofollow noopener" style="color:#0b6e6c;">${shareEsc(src)}</a>` : shareEsc(src)) : '—';
-    return `      <tr>
-        <td ${td(i)}>${i + 1}</td>
-        <td ${td(i)}><strong>${shareEsc(sharePlain(it.title))}</strong></td>
-        <td ${td(i)}>${shareEsc(shareKmOf(it))}</td>
-        <td ${td(i)}>${shareEsc(sharePaintOf(it))}</td>
-        <td ${td(i)}><strong style="color:#0b4f4e;">${shareEsc(sharePlain(it.price))}</strong></td>
-        <td ${td(i)}>${srcCell}</td>
-      </tr>`;
+    const srcHtml = src ? (link ? `<a href="${shareEsc(it.source.url)}" target="_blank" rel="nofollow noopener" style="color:#0b6e6c;text-decoration:underline;">${shareEsc(src)}</a>` : shareEsc(src)) : '—';
+    return `    <li style="margin:0;padding:12px 14px;border:1px solid #cfd8dc;border-radius:12px;background:#ffffff;">
+      <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px;">
+        <strong style="flex:1 1 220px;min-width:0;font-size:1.02em;color:#1f2933;font-weight:700;">${shareEsc(sharePlain(it.title))}</strong>
+        <span style="font-size:1.25em;font-weight:900;color:#0b4f4e;white-space:nowrap;">${shareEsc(sharePlain(it.price))}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:6px;font-size:.9em;color:#3e4c59;line-height:1.9;">
+        ${field('العداد', shareEsc(shareKmOf(it)))}${field('حالة الدهان', shareEsc(sharePaintOf(it)))}${field('المصدر', srcHtml)}
+      </div>
+    </li>`;
   }).join('\n');
-  const box = (label, value)=>`<td style="width:50%;padding:14px 16px;background:#e8f7f6;border:1px solid #3ddbd9;border-radius:10px;text-align:center;vertical-align:top;"><div style="font-size:14px;color:#0b6e6c;margin-bottom:6px;">${shareEsc(label)}</div><div style="font-size:22px;font-weight:bold;color:#0b3b3a;">${shareEsc(value)}</div></td>`;
   const intro = m.n
     ? `بناءً على <strong>${m.n} إعلان حقيقي حديث</strong> منشور حاليًا في السوق المصري، نعرض لك أسعار <strong>${shareEsc([m.brand, m.model, m.year].filter(Boolean).join(' '))}</strong> ورينج الكيلومترات، مع حالة الدهان كما ذُكرت في كل إعلان، مرتبة من الأرخص إلى الأعلى.`
     : 'نعرض لك أحدث الإعلانات الحقيقية المنشورة في السوق المصري، مرتبة من الأرخص إلى الأعلى.';
-  const heroTable = hero ? `
-  <table style="width:100%;border-collapse:separate;border-spacing:10px 0;margin:0 0 18px;" role="presentation">
-    <tr>
-      ${box('رينج الأسعار', sharePlain(hero.priceValue))}
-      ${box('رينج العدادات', sharePlain(hero.kmValue))}
-    </tr>
-  </table>` : '';
-  return `<article dir="rtl" style="max-width:860px;margin:0 auto;font-family:Tahoma,Arial,sans-serif;line-height:2;color:#1f2933;font-size:16px;">
-  <h2 style="font-size:26px;color:#0b4f4e;border-bottom:3px solid #3ddbd9;padding-bottom:8px;margin:0 0 14px;">${shareEsc(title)} في مصر</h2>
-  <p style="margin:0 0 16px;">${intro}</p>${heroTable}
-  <h3 style="font-size:20px;color:#0b4f4e;margin:20px 0 10px;">أحدث الإعلانات من الأرخص إلى الأعلى</h3>
-  <div style="overflow-x:auto;">
-  <table style="width:100%;border-collapse:collapse;min-width:640px;">
-    <thead>
-      <tr>
-        <th ${th}>#</th><th ${th}>الإعلان</th><th ${th}>العداد</th><th ${th}>حالة الدهان</th><th ${th}>السعر</th><th ${th}>المصدر</th>
-      </tr>
-    </thead>
-    <tbody>
-${rows}
-    </tbody>
-  </table>
-  </div>
-  <p style="margin:18px 0 6px;font-size:14px;color:#52606d;">ملحوظة: الأسعار المعروضة هي أسعار عرض في إعلانات منشورة وليست أسعار بيع نهائية، وقد تتغير. حالة الدهان منقولة كما وردت في نص الإعلان، وننصح دائمًا بفحص السيارة فحصًا فعليًا قبل الشراء.</p>
-  <p style="margin:0;font-size:14px;color:#52606d;">آخر تحديث: ${today} — مصدر البيانات: <a href="https://${shareSite()}" target="_blank" rel="noopener" style="color:#0b6e6c;">كارزان | مساعد السيارات المصري</a></p>
+  const heroHtml = hero ? `
+  <div style="display:flex;flex-wrap:wrap;gap:12px;margin:0 0 22px;">
+    ${box('رينج الأسعار', sharePlain(hero.priceValue))}
+    ${box('رينج العدادات', sharePlain(hero.kmValue))}
+  </div>` : '';
+  return `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap">
+<article dir="rtl" lang="ar" style="max-width:860px;margin:0 auto;${FF}line-height:2;color:#1f2933;font-size:17px;">
+  <h2 style="font-size:1.55em;font-weight:900;color:#0b4f4e;border-bottom:3px solid #3ddbd9;padding-bottom:8px;margin:0 0 14px;line-height:1.6;">${shareEsc(title)} في مصر</h2>
+  <p style="margin:0 0 16px;">${intro}</p>${heroHtml}
+  <h3 style="font-size:1.2em;font-weight:700;color:#0b4f4e;margin:6px 0 12px;">أحدث الإعلانات من الأرخص إلى الأعلى</h3>
+  <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;">
+${cards}
+  </ul>
+  <p style="margin:18px 0 6px;font-size:.88em;color:#52606d;">ملحوظة: الأسعار المعروضة هي أسعار عرض في إعلانات منشورة وليست أسعار بيع نهائية، وقد تتغير. حالة الدهان منقولة كما وردت في نص الإعلان، وننصح دائمًا بفحص السيارة فحصًا فعليًا قبل الشراء.</p>
+  <p style="margin:0;font-size:.88em;color:#52606d;">آخر تحديث: <time dir="ltr" datetime="${today}">${today}</time> — مصدر البيانات: <a href="https://${shareSite()}" target="_blank" rel="noopener" style="color:#0b6e6c;">كارزان | مساعد السيارات المصري</a></p>
 </article>`;
 }
 
@@ -333,28 +398,42 @@ function shareLegacyCopy(text){
 }
 
 async function copyAnswer(builder, content, btn){
-  const label = btn.textContent;
+  const label = shareBtnLabel(btn);
   const text = builder(content);
   let ok = false;
   try{ await navigator.clipboard.writeText(text); ok = true; }
   catch(e){ ok = shareLegacyCopy(text); }
-  btn.textContent = ok ? '✓ اتنسخ' : '⚠️ معرفتش أنسخ';
-  setTimeout(()=>{ btn.textContent = label; }, 2200);
+  shareBtnLabel(btn, ok ? '✓ اتنسخ' : '⚠️ مانفعش');
+  setTimeout(()=>{ shareBtnLabel(btn, label); }, 2200);
 }
 
+// شريط التصدير: صف مرتب (شارك/احفظ/انسخ) للجميع، وتحته قسم للأدمن بس (غلاف المقالة + كود المقالة)
 function attachExportBar(bubble, content){
-  const bar = document.createElement('div');
-  bar.className = 'export-bar';
-  [
-    ['📷 شارك كصورة', b=>exportAnswerImage(content, 'share', b), false],
-    ['⬇️ حفظ الصورة', b=>exportAnswerImage(content, 'save', b), false],
-    ['📋 نسخ كنص', b=>copyAnswer(shareBuildText, content, b), false],
-    ['🧩 نسخ HTML للمقالة', b=>copyAnswer(shareBuildHtml, content, b), true]   // للأدمن بس
-  ].forEach(([txtLabel, handler, adminOnly])=>{
+  const mk = (icon, label, handler)=>{
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'export-btn' + (adminOnly ? ' admin-only' : ''); b.textContent = txtLabel;
+    b.type = 'button'; b.className = 'export-btn';
+    b.innerHTML = `<span class="ex-ic">${icon}</span><span class="ex-lb">${label}</span>`;
     b.addEventListener('click', ()=> handler(b));
-    bar.appendChild(b);
-  });
-  bubble.appendChild(bar);
+    return b;
+  };
+  const wrap = document.createElement('div'); wrap.className = 'export-wrap';
+  const bar = document.createElement('div'); bar.className = 'export-bar';
+  bar.append(
+    mk('📷', 'شارك كصورة', b=>exportAnswerImage(content, 'share', b)),
+    mk('⬇️', 'حفظ الصورة', b=>exportAnswerImage(content, 'save', b)),
+    mk('📋', 'نسخ كنص', b=>copyAnswer(shareBuildText, content, b))
+  );
+  wrap.appendChild(bar);
+  if(shareHeroOf(content)){
+    const adm = document.createElement('div'); adm.className = 'export-admin';
+    const t = document.createElement('span'); t.className = 'export-admin-title'; t.textContent = 'أدوات الأدمن (مقالة لمح)';
+    const bar2 = document.createElement('div'); bar2.className = 'export-bar';
+    bar2.append(
+      mk('🖼️', 'صورة غلاف المقالة', b=>exportCoverImage(content, b)),
+      mk('🧩', 'نسخ كمقالة (HTML)', b=>copyAnswer(shareBuildHtml, content, b))
+    );
+    adm.append(t, bar2);
+    wrap.appendChild(adm);
+  }
+  bubble.appendChild(wrap);
 }

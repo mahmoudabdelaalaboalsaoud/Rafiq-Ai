@@ -18,16 +18,24 @@ function agentYearOf(text){ const m = toWesternDigits(text).match(AGENT_YEAR_RE)
 
 // مبلغ بالجنيه من كلام حر: "1,250,000" / "850 الف" / "1.2 مليون" / "مليون ونص" / "تحت مليون"
 function agentMoney(text){
-  let n = toWesternDigits(normalize(text)).replace(/(\d),(\d{3})/g, '$1$2');
+  // الأرقام اللي فيها فواصل آلاف (1,150,000) لازم تتنضف قبل normalize، لأنه بيحوّل الفاصلة لمسافة
+  let n = normalize(toWesternDigits(String(text)).replace(/(\d)[,\u066C\u060C](?=\d{3}(?!\d))/g, '$1').replace(/(\d)[,\u066C\u060C](?=\d{3}(?!\d))/g, '$1'));
+  // نقط كفاصل آلاف: 1.150.000 أو 850.000 (لكن مش 1.2 مليون)
+  if(!/مليون/.test(n)) n = n.replace(/(\d{1,3})(?:\.(\d{3}))+(?!\d)/g, (s)=>s.replace(/\./g, ''));
   let m = n.match(/(\d+(?:\.\d+)?)\s*مليون/);
   if(m){
     let v = parseFloat(m[1]) * 1e6;
     if(/مليون\s*و?\s*نص/.test(n)) v += 5e5; else if(/مليون\s*و?\s*ربع/.test(n)) v += 2.5e5;
+    else { const k = n.match(/مليون\s*و\s*(\d+(?:\.\d+)?)\s*الف/); if(k) v += parseFloat(k[1]) * 1000; }
     return v;
   }
   if(/مليونين/.test(n)) return 2e6;
   m = n.match(/(?:^|\s)(مليون)(?:\s*و?\s*(نص|ربع))?/);
-  if(m) return 1e6 + (m[2]==='نص' ? 5e5 : m[2]==='ربع' ? 2.5e5 : 0);
+  if(m){
+    let v = 1e6 + (m[2]==='نص' ? 5e5 : m[2]==='ربع' ? 2.5e5 : 0);
+    const k = n.match(/مليون\s*و\s*(\d+(?:\.\d+)?)\s*الف/); if(k) v += parseFloat(k[1]) * 1000;
+    return v;
+  }
   m = n.match(/(\d+(?:\.\d+)?)\s*الف(?![\u0621-\u064A])/);
   if(m) return parseFloat(m[1]) * 1000;
   m = n.match(/(?:^|\D)(\d{5,8})(?:\D|$)/);
