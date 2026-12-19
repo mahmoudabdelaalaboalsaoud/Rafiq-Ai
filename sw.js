@@ -1,8 +1,8 @@
 // Service Worker بسيط: بيخلّي التطبيق يتثبّت، وبيفتح آخر نسخة اتحمّلت لو النت فصل.
 // الاستراتيجية "الشبكة الأول": دايمًا بيجيب أحدث نسخة من النت، فتحديثات الموقع بتظهر فورًا
 // ومفيش خطر إن حد يفضل شايف نسخة قديمة. بيانات Firebase والخطوط مش بتتخزّن هنا.
-const CACHE = 'carzan-shell-v4';
-const SHELL = ['./','index.html','css/style.css','js/core.js','js/prices-data.js','js/engine.js','js/chat.js','js/share-image.js','js/agent-data.js','js/agent.js','js/agent-insights.js','js/agent-admin.js','js/install.js','js/admin.js','manifest.json','icons/icon-192.png','icons/icon-512.png'];
+const CACHE = 'carzan-shell-v5';
+const SHELL = ['./','index.html','css/style.css','js/core.js','js/prices-data.js','js/engine.js','js/chat.js','js/share-image.js','js/home.js','js/agent-data.js','js/agent.js','js/agent-insights.js','js/agent-admin.js','js/install.js','js/admin.js','manifest.json','icons/icon-192.png','icons/icon-512.png'];
 
 self.addEventListener('install', (e)=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));

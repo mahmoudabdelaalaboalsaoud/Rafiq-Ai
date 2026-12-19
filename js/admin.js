@@ -65,6 +65,7 @@ function loadListingsFromLocalCache(){
 (async function initListingsData(){
   const gotLive = await loadListingsFromFirestore();
   if(!gotLive) loadListingsFromLocalCache();
+  document.dispatchEvent(new Event('carzan:data'));   // الصفحة الرئيسية تحدّث أرقامها
 })();
 
 // بيتصل بـ Firestore ويحفظ مستند موديل واحد بس (بكل سنينه) — أرخص وأسرع من إعادة كتابة
