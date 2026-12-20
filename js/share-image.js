@@ -27,9 +27,16 @@ function shareRoundRect(ctx, x, y, w, h, r){
 function shareSite(){ return /^https?:$/.test(location.protocol) ? location.host : 'carzan-ai.vercel.app'; }
 
 /* ---------- بيانات مشتركة بين الصورة والنص والـ HTML ---------- */
+// ماركة احتياطية للموديلات اللي اتضافت بالاستيراد ومش موجودة في BRAND_MODELS
+const SHARE_MODEL_BRAND = {'كولراي':'جيلي','تايرون':'فولكس فاجن','C180':'مرسيدس','بيجو 508':'بيجو','508':'بيجو'};
+function shareBrandOf(m){ return (m && (m.brand || SHARE_MODEL_BRAND[m.model])) || ''; }
 function shareTitleOf(content){
   const m = content.meta;
-  if(m && m.model) return 'سعر ' + [m.brand, m.model, m.year].filter(Boolean).join(' ');
+  if(m && m.model){
+    const brand = shareBrandOf(m);
+    const bare = brand && normalize(m.model).startsWith(normalize(brand)) ? '' : brand;   // "بيجو 508" فيها الماركة أصلًا
+    return 'سعر ' + [bare, m.model, m.year].filter(Boolean).join(' ');
+  }
   return sharePlain(content.text).replace(/[:：]\s*$/, '');
 }
 function shareSubtitleOf(content){
@@ -367,7 +374,7 @@ function shareBuildHtml(content){
     </li>`;
   }).join('\n');
   const intro = m.n
-    ? `بناءً على <strong>${m.n} إعلان حقيقي حديث</strong> منشور حاليًا في السوق المصري، نعرض لك أسعار <strong>${shareEsc([m.brand, m.model, m.year].filter(Boolean).join(' '))}</strong> ورينج الكيلومترات، مع حالة الدهان كما ذُكرت في كل إعلان، مرتبة من الأرخص إلى الأعلى.`
+    ? `بناءً على <strong>${m.n} إعلان حقيقي حديث</strong> منشور حاليًا في السوق المصري، نعرض لك أسعار <strong>${shareEsc(shareTitleOf(content).replace(/^سعر\s+/, ''))}</strong> ورينج الكيلومترات، مع حالة الدهان كما ذُكرت في كل إعلان، مرتبة من الأرخص إلى الأعلى.`
     : 'نعرض لك أحدث الإعلانات الحقيقية المنشورة في السوق المصري، مرتبة من الأرخص إلى الأعلى.';
   const heroHtml = hero ? `
   <div style="display:flex;flex-wrap:wrap;gap:12px;margin:0 0 22px;">
@@ -407,6 +414,67 @@ async function copyAnswer(builder, content, btn){
   setTimeout(()=>{ shareBtnLabel(btn, label); }, 2200);
 }
 
+/* ---------- عنوان المقالة ورابطها (slug) — للأدمن ---------- */
+// الأسماء بالإنجليزي للرابط. الأسماء اللي مش موجودة هنا بتتكتب بحروف إنجليزية تقريبية (راجعها قبل النشر)
+const SHARE_EN_BRANDS = {
+  'تويوتا':'toyota','كيا':'kia','ام جي':'mg','هيونداي':'hyundai','نيسان':'nissan','شيفروليه':'chevrolet','شيري':'chery','سوزوكي':'suzuki',
+  'رينو':'renault','فيات':'fiat','سيات':'seat','سيتروين':'citroen','جيب':'jeep','ميتسوبيشي':'mitsubishi','شانجان':'changan','فورد':'ford',
+  'بيجو':'peugeot','جاك':'jac','فولكس فاجن':'volkswagen','سكودا':'skoda','هوندا':'honda','جريت وول':'great-wall','هافال':'haval',
+  'كي جي ام':'kgm','سانج يونج':'ssangyong','بي واي دي':'byd','جيتور':'jetour','أوبل':'opel','مرسيدس':'mercedes','جيلي':'geely',
+  'بي ام دبليو':'bmw','اودي':'audi','مازدا':'mazda','ميني':'mini','لادا':'lada','دايهاتسو':'daihatsu','سوبارو':'subaru'
+};
+const SHARE_EN_MODELS = {
+  'كورولا':'corolla','ياريس':'yaris','فورتشنر':'fortuner','راف فور':'rav4','كامري':'camry','سبورتاج':'sportage','سيراتو':'cerato','بيكانتو':'picanto',
+  'سيلتوس':'seltos','سورينتو':'sorento','كارنيفال':'carnival','سول':'soul','النترا':'elantra','النترا HD':'elantra-hd','النترا AD':'elantra-ad',
+  'توسان':'tucson','كريتا':'creta','فيرنا':'verna','اكسنت':'accent','صني':'sunny','قشقاي':'qashqai','سنترا':'sentra','اكس تريل':'x-trail',
+  'اوبترا':'optra','كابتيفا':'captiva','افيو':'aveo','تيجو':'tiggo','تيجو 7':'tiggo-7','تيجو 3':'tiggo-3','اريزو':'arrizo','اريزو 5':'arrizo-5',
+  'ارتيجا':'ertiga','سويفت':'swift','داستر':'duster','لوجان':'logan','كادجار':'kadjar','فلونس':'fluence','ميجان':'megane','سانديرو':'sandero',
+  'تيبو':'tipo','ليون':'leon','اليزيه':'elysee','رينيجيد':'renegade','جراند شيروكي':'grand-cherokee','اكسباندر':'xpander','لانسر':'lancer',
+  'ايدو':'eado','فوكس':'focus','تيجوان':'tiguan','اوكتافيا':'octavia','كودياك':'kodiak','سيفيك':'civic','جولين':'jolion','سونج بلس':'song-plus',
+  'اكتيون':'actyon','تيفولي':'tivoli','داشينج':'dashing','انسجنيا':'insignia','تايرون':'tayron','كولراي':'coolray','كاشكاي':'qashqai','كورولا كروس':'corolla-cross'
+};
+const SHARE_EN_NORM = {brands:null, models:null};
+function shareEnDict(kind){
+  if(!SHARE_EN_NORM[kind]){
+    const src = kind === 'brands' ? SHARE_EN_BRANDS : SHARE_EN_MODELS, out = {};
+    Object.keys(src).forEach(k=>{ out[normalize(k)] = src[k]; });
+    SHARE_EN_NORM[kind] = out;
+  }
+  return SHARE_EN_NORM[kind];
+}
+// تحويل حروف عربي → إنجليزي تقريبي (للأسماء اللي مش في القاموس)
+function shareTranslit(s){
+  const map = {'ا':'a','أ':'a','إ':'i','آ':'a','ب':'b','ت':'t','ث':'th','ج':'j','ح':'h','خ':'kh','د':'d','ذ':'z','ر':'r','ز':'z','س':'s','ش':'sh','ص':'s','ض':'d','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'q','ك':'k','ل':'l','م':'m','ن':'n','ه':'h','و':'o','ي':'y','ة':'a','ى':'a','ء':'','ؤ':'o','ئ':'i','ّ':'','َ':'','ُ':'','ِ':'','ً':'','ٌ':'','ٍ':'','ْ':''};
+  return String(s).split('').map(ch=>map[ch] !== undefined ? map[ch] : ch).join('');
+}
+function shareSlugPart(name, kind){
+  const raw = String(name || '').trim();
+  if(!raw) return '';
+  const nr = normalize(raw);
+  let hit = shareEnDict(kind)[nr];
+  if(!hit && kind === 'models'){
+    const bd = shareEnDict('brands');
+    for(const b in bd){ if(nr.startsWith(b + ' ')){ const rest = shareSlugPart(raw.slice(b.length + 1), 'models'); hit = bd[b] + (rest ? '-' + rest : ''); break; } }
+  }
+  const base = hit || shareTranslit(raw);
+  return base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+function shareDmy(d){ d = d || new Date(); return `${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`; }
+// عنوان المقالة: "سعر سكودا كودياك 2024 - بتاريخ 8-9-2026"
+function shareArticleTitle(content){ return `${shareTitleOf(content)} - بتاريخ ${shareDmy()}`; }
+// رابط المقالة: skoda-kodiak-2024-prices-8-9-2026
+function shareArticleSlug(content){
+  const m = content.meta || {};
+  let parts;
+  if(m.model){
+    const brand = shareSlugPart(shareBrandOf(m), 'brands'), model = shareSlugPart(m.model, 'models');
+    parts = [brand && !model.startsWith(brand) ? brand : '', model, m.year || ''];
+  } else {
+    parts = [shareSlugPart(shareTitleOf(content).replace(/^سعر\s+/, ''), 'models')];
+  }
+  return parts.filter(Boolean).concat(['prices', shareDmy()]).join('-').replace(/-+/g, '-');
+}
+
 // شريط التصدير: صف مرتب (شارك/احفظ/انسخ) للجميع، وتحته قسم للأدمن بس (غلاف المقالة + كود المقالة)
 function attachExportBar(bubble, content){
   const mk = (icon, label, handler)=>{
@@ -424,15 +492,31 @@ function attachExportBar(bubble, content){
     mk('📋', 'نسخ كنص', b=>copyAnswer(shareBuildText, content, b))
   );
   wrap.appendChild(bar);
-  if(shareHeroOf(content)){
+  const hasMeta = !!(content.meta && content.meta.model), hasHero = !!shareHeroOf(content);
+  if(hasMeta || hasHero){
     const adm = document.createElement('div'); adm.className = 'export-admin';
     const t = document.createElement('span'); t.className = 'export-admin-title'; t.textContent = 'أدوات الأدمن (مقالة لمح)';
     const bar2 = document.createElement('div'); bar2.className = 'export-bar';
-    bar2.append(
-      mk('🖼️', 'صورة غلاف المقالة', b=>exportCoverImage(content, b)),
-      mk('🧩', 'نسخ كمقالة (HTML)', b=>copyAnswer(shareBuildHtml, content, b))
-    );
-    adm.append(t, bar2);
+    adm.appendChild(t);
+    if(hasMeta){
+      bar2.append(
+        mk('🏷️', 'نسخ عنوان المقالة', b=>copyAnswer(shareArticleTitle, content, b)),
+        mk('🔗', 'نسخ الرابط (slug)', b=>copyAnswer(shareArticleSlug, content, b))
+      );
+      // معاينة العنوان والرابط عشان تراجعهم قبل النسخ (الرابط بالإنجليزي تقريبي للأسماء اللي مش في القاموس)
+      const pv = document.createElement('div'); pv.className = 'export-admin-preview';
+      const pt = document.createElement('span'); pt.className = 'pv-title'; pt.textContent = shareArticleTitle(content);
+      const ps = document.createElement('span'); ps.className = 'pv-slug'; ps.dir = 'ltr'; ps.textContent = shareArticleSlug(content);
+      pv.append(pt, ps);
+      adm.appendChild(pv);
+    }
+    if(hasHero){
+      bar2.append(
+        mk('🖼️', 'صورة غلاف المقالة', b=>exportCoverImage(content, b)),
+        mk('🧩', 'نسخ كمقالة (HTML)', b=>copyAnswer(shareBuildHtml, content, b))
+      );
+    }
+    adm.appendChild(bar2);
     wrap.appendChild(adm);
   }
   bubble.appendChild(wrap);
