@@ -45,7 +45,7 @@ function renderIntro(){
     const prev = top.bestYear - 1;
     if((getFreshListings(top.m, prev) || []).length) ex.push(`ايه الفرق بين ${prev} و${top.bestYear} في ${top.m}`);
   }
-  ex.push('معايا 600 الف اشتري ايه');
+  ex.push('معايا 800 الف وعايز عربية تستحمل سفر');
   const exEl = document.getElementById('introExamples');
   exEl.innerHTML = '';
   ex.forEach(q=>{ const b = document.createElement('button'); b.type = 'button'; b.className = 'intro-chip'; b.dataset.q = q; b.textContent = q; exEl.appendChild(b); });
