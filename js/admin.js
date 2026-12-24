@@ -234,7 +234,7 @@ function adminBrandOf(model){
     adminBrandCache = {};
     for(const b in BRAND_MODELS) BRAND_MODELS[b].forEach(d=>{ adminBrandCache[adminResolveModelKey(d)] = b; });
   }
-  return adminBrandCache[model] || '';
+  return adminBrandCache[model] || brandOfModel(model) || '';
 }
 function adminYearsOf(model){
   return REAL_LISTINGS[model] ? Object.keys(REAL_LISTINGS[model]).map(Number).sort((a,b)=>b-a) : [];

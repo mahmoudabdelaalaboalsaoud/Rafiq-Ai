@@ -5,7 +5,7 @@
    • سلّم السنين: الفرق بين سنة وسنة (بالوسيط) من الإعلانات الحقيقية.
    • قسط العربية اللي لسه بنتكلم عنها بضغطة، ومتابعة "وبالنسبة لسيراتو؟" بنفس السنة.
    كل رقم بيطلع من إعلاناتك الحديثة (أقل من 60 يوم) ومعاه حجم العينة، ولو العينة صغيرة بيقول كده صراحة. */
-const AGENT_CTX = {km:null, budget:null, usage:null};
+const AGENT_CTX = {km:null, budget:null, usage:null, pendingVal:null, pair:null};
 (function(){
   if(typeof buildPriceAnswer === 'function'){
     const orig = buildPriceAnswer;
@@ -30,7 +30,7 @@ function agentMoney(text){
     return v;
   }
   if(/مليونين/.test(n)) return 2e6;
-  m = n.match(/(?:^|\s)(مليون)(?:\s*و?\s*(نص|ربع))?/);
+  m = n.match(/(?:^|\s)(?:ال)?(مليون)(?:\s*و?\s*(نص|ربع))?/);   // "مليون" و"المليون"
   if(m){
     let v = 1e6 + (m[2]==='نص' ? 5e5 : m[2]==='ربع' ? 2.5e5 : 0);
     const k = n.match(/مليون\s*و\s*(\d+(?:\.\d+)?)\s*الف/); if(k) v += parseFloat(k[1]) * 1000;
@@ -231,7 +231,7 @@ function agentContextActions(text){
 }
 
 function agentInsights(text){
-  return agentBudgetAdvisor(text) || agentCoverage(text) || agentContextActions(text) || agentDealVerdict(text) || agentYearLadder(text) || agentListFollowUp(text);
+  return agentFrameRoute(text) || agentCoverage(text) || agentContextActions(text) || agentDealVerdict(text) || agentYearLadder(text) || agentListFollowUp(text);
 }
 
 /* ---------- 0) أسئلة التغطية: "عندك كام موديل/سنة للسيراتو؟" و"عندك كام إعلان؟" ---------- */
@@ -302,137 +302,3 @@ function agentYearsHint(model){
   }catch(e){ return ''; }
 }
 
-/* ====================== مستشار الميزانية: "معايا 800 ألف، أجيب إيه؟ وتستحمل سفر؟" ======================
-   مهم: معنديش سجل أعطال لأي موديل، فمش بحكم على "الأكثر تحمّلًا" من عندي. اللي بعمله ترتيب شفاف بمعايير
-   معروفة ومكتوبة جنب النتيجة: توافر الموديل في السوق (عدد الإعلانات)، العداد، سنة الصنع، حالة الدهان المذكورة،
-   وحجم/فئة العربية (الأكبر والأثقل غالبًا أريح وأثبت على الطريق). كله من إعلانات حقيقية حديثة. */
-const AGENT_CAR_CLASS_RAW = {
-  '3008':['suv','compact'],'5008':['suv','mid'],'سيراتو':['sedan','compact'],'كورولا':['sedan','compact'],'سبورتاج':['suv','compact'],
-  'النترا':['sedan','compact'],'النترا HD':['sedan','compact'],'النترا AD':['sedan','compact'],'صني':['sedan','sub'],'اوبترا':['sedan','compact'],
-  'mg5':['sedan','compact'],'تيجو 3':['suv','sub'],'تيجو':['suv','compact'],'اكسنت':['sedan','sub'],'فوكس':['sedan','compact'],'بيجو 301':['sedan','sub'],
-  'توسان':['suv','compact'],'قشقاي':['suv','compact'],'بيكانتو':['hatch','micro'],'كريتا':['suv','sub'],'تيبو':['sedan','compact'],'MG ZS':['suv','sub'],
-  'داستر':['suv','compact'],'سانديرو':['hatch','sub'],'ميجان':['sedan','compact'],'رينيجيد':['suv','sub'],'جراند شيروكي':['suv','large'],
-  'X70 Plus':['suv','compact'],'F3':['sedan','compact'],'كادجار':['suv','compact'],'فلونس':['sedan','compact'],'لوجان':['sedan','sub'],
-  'انسجنيا':['sedan','mid'],'سنترا':['sedan','compact'],'ليون':['hatch','compact'],'أريزو':['sedan','compact'],'إليزيه':['sedan','sub'],
-  'سول':['hatch','sub'],'سيلتوس':['suv','sub'],'MG HS':['suv','compact'],'MG6':['sedan','mid'],'MG RX5':['suv','compact'],'اكسباندر':['mpv','compact'],
-  'لانسر':['sedan','compact'],'ايدو':['sedan','compact'],'ياريس':['hatch','sub'],'كابتيفا':['suv','mid'],'كامري':['sedan','mid'],'فيرنا':['sedan','sub'],
-  'سويفت':['hatch','sub'],'JS3':['suv','sub'],'تيجوان':['suv','compact'],'أوكتافيا':['sedan','compact'],'سيفيك':['sedan','compact'],'جولين':['suv','sub'],
-  'سورينتو':['suv','mid'],'كارنيفال':['mpv','large'],'إرتيجا':['mpv','compact'],'فورتشنر':['suv','mid'],'سونج بلس':['suv','compact'],
-  'اكس تريل':['suv','compact'],'أفيو':['sedan','sub'],'H6':['suv','compact'],'كودياك':['suv','mid'],'تيفولي':['suv','sub'],'تايرون':['suv','mid'],
-  'كولراي':['suv','sub'],'C180':['sedan','compact'],'بيجو 508':['sedan','mid'],'راف فور':['suv','compact']
-};
-let AGENT_CAR_CLASS_N = null;
-function agentCarClass(model){
-  if(!AGENT_CAR_CLASS_N){ AGENT_CAR_CLASS_N = {}; Object.keys(AGENT_CAR_CLASS_RAW).forEach(k=>{ AGENT_CAR_CLASS_N[normalize(k)] = AGENT_CAR_CLASS_RAW[k]; }); }
-  return AGENT_CAR_CLASS_N[normalize(model)] || null;
-}
-function agentClassLabel(c){
-  if(!c) return '';
-  const body = {sedan:'سيدان', suv:'SUV', hatch:'هاتشباك', mpv:'عائلية 7 راكب'}[c[0]];
-  const size = {micro:'صغيرة جدًا', sub:'صغيرة', compact:'كومباكت', mid:'متوسطة', large:'كبيرة'}[c[1]];
-  return c[0] === 'mpv' ? body : `${body} ${size}`;
-}
-const AGENT_CLAMP = (v)=>Math.max(0, Math.min(1, v));
-
-function agentUsageOf(text){
-  const n = normalize(text);
-  return {
-    travel: /سفر|مسافر|رحل|سفريات|طريق|ساحل|اسكندريه|الغردقه|شرم|اسوان|صعيد|مشاوير طويله|ضهر/.test(n),
-    family: /عيله|اسره|اولاد|اطفال|ولاد|7 (?:افراد|راكب|كراسي)|سبع/.test(n),
-    city: /زحمه|يومي|داخل البلد|مشوار الشغل/.test(n)
-  };
-}
-
-// بيجمّع الإعلانات الحديثة في نطاق الميزانية حسب الموديل ويرتّبهم بمعايير معلنة
-function agentRankModels(budget, usage){
-  let lo = 0.7;
-  const collect = (low)=>{
-    const by = {};
-    for(const m in REAL_LISTINGS){
-      for(const y in REAL_LISTINGS[m]){
-        (getFreshListings(m, Number(y)) || []).forEach(l=>{
-          if(l.price <= budget * 1.03 && l.price >= budget * low){
-            (by[m] = by[m] || []).push({...l, year:Number(y), tier:classifyCondition(l.note)});
-          }
-        });
-      }
-    }
-    return by;
-  };
-  let by = collect(lo);
-  if(Object.keys(by).filter(m=>by[m].length >= 2).length < 3){ lo = 0.45; by = collect(lo); }
-  const ranked = [];
-  Object.keys(by).forEach(m=>{
-    const arr = by[m];
-    if(arr.length < 2 && Object.keys(by).length > 3) return;       // موديل بإعلان واحد بس مش كفاية للترشيح لو فيه بدائل
-    const kms = arr.map(x=>x.km).filter(k=>k != null);
-    const medKm = kms.length ? agentMedian(kms) : null;
-    const medYear = agentMedian(arr.map(x=>x.year));
-    const share = (t)=>arr.filter(x=>x.tier === t).length / arr.length;
-    const cond = share('excellent') + 0.6 * share('fair') + 0.35 * share('unknown');
-    const cls = agentCarClass(m);
-    const travelF = cls ? ({large:1, mid:1, compact:0.85, sub:0.6, micro:0.3}[cls[1]] * (cls[0] === 'hatch' ? 0.85 : 1)) : 0.6;
-    const familyF = cls ? (cls[0] === 'mpv' ? 1 : cls[0] === 'suv' ? ({mid:0.95, large:1, compact:0.8, sub:0.6}[cls[1]] || 0.6) : cls[0] === 'sedan' ? 0.6 : 0.3) : 0.5;
-    const a = AGENT_CLAMP(arr.length / 8), k = medKm == null ? 0.4 : AGENT_CLAMP((200000 - medKm) / 170000), y = AGENT_CLAMP((medYear - 2012) / 13);
-    let score;
-    if(usage.travel) score = 0.25 * travelF + 0.25 * k + 0.15 * y + 0.20 * cond + 0.15 * a;
-    else if(usage.family) score = 0.35 * familyF + 0.20 * k + 0.15 * y + 0.15 * cond + 0.15 * a;
-    else score = 0.30 * k + 0.20 * y + 0.25 * cond + 0.25 * a;
-    ranked.push({model:m, n:arr.length, arr, medKm, medYear:Math.round(medYear), cond, cls, score,
-      pmin:Math.min(...arr.map(x=>x.price)), pmax:Math.max(...arr.map(x=>x.price)),
-      years:Array.from(new Set(arr.map(x=>x.year))).sort((p, q)=>q - p), exShare:Math.round(share('excellent') * 100)});
-  });
-  ranked.sort((p, q)=>q.score - p.score || p.pmin - q.pmin);
-  return {ranked, lo};
-}
-
-function agentBudgetAdvisor(text){
-  const n = normalize(text);
-  if(findAllKnownModels(text).length) return null;                        // موديل محدد = سؤال سعر/حكم صفقة
-  let budget = agentMoney(agentStripKmYear(text));
-  const hasWords = /عربي|سياره|نوع|موديل|اشتري|اجيب|هجيب|يجيب|اختار|رشح|تنصح/.test(n);
-  const followUp = !budget && AGENT_CTX.budget && /(?:المبلغ|الميزانيه|ميزانيتي|الفلوس)\s*(?:ده|دي|دا|دول)?|في حدود المبلغ/.test(n) && /احسن|افضل|انسب|موديل|نوع|ترشح|تنصح/.test(n);
-  if(followUp) budget = AGENT_CTX.budget;
-  if(!budget || budget < 100000 || budget > 20000000) return null;
-  const hasBudgetPhrase = followUp || /معايا|معايه|ميزانيت|حدود|مبلغ|عندي|بمبلغ|ب\s*\d|اشتري ب|اجيب ب/.test(n);
-  const wantsAdvice = /اشتري|اجيب|هجيب|يجيب|نوع|موديل|احسن|افضل|انسب|كويس|تنصح|ترشح|رشح|مناسب|ايه|عايز|عاوز|محتاج|نفسي|ناوي|هشتري|ابغي/.test(n);
-  if(!(hasWords && hasBudgetPhrase && wantsAdvice) && !followUp) return null;
-  if(/قسط|اقسط|تقسيط|بكام|سعر/.test(n) && !/نوع|موديل|احسن|افضل/.test(n)) return null;
-
-  AGENT_CTX.budget = budget;
-  const usage = agentUsageOf(text);
-  if(usage.travel || usage.family || usage.city) AGENT_CTX.usage = usage; else if(followUp && AGENT_CTX.usage) Object.assign(usage, AGENT_CTX.usage);
-  const {ranked, lo} = agentRankModels(budget, usage);
-  if(!ranked.length){
-    return `معنديش إعلانات حديثة قريبة من ${fmt(budget)} ج.م. جرّب ميزانية أعلى شوية، أو اسأل عن موديل معين وأقولك رينج أسعاره.`;
-  }
-  const top = ranked.slice(0, 3);
-  const purpose = usage.travel ? 'للسفر' : usage.family ? 'للعيلة' : 'كقيمة';
-  const rows = [];
-  rows.push({headline:true, label:`أفضل ترشيح ${purpose} في حدود ${fmt(budget)} ج.م`, value:`${top[0].model}${top[0].cls ? ' (' + agentClassLabel(top[0].cls) + ')' : ''}`});
-  top.forEach((r, i)=>{
-    const bits = [`${r.n} إعلان`, `${r.years.length === 1 ? 'موديل ' + r.years[0] : 'موديلات ' + r.years.join('/')}`, `${fmt(r.pmin)}${r.pmin === r.pmax ? '' : ' – ' + fmt(r.pmax)} ج.م`];
-    if(r.medKm != null) bits.push(`عداد متوسط ${fmt(Math.round(r.medKm / 1000) * 1000)} كم`);
-    if(r.exShare) bits.push(`${r.exShare}% فابريكا بالكامل`);
-    rows.push([`${i + 1}) ${r.model}`, bits.join(' · ')]);
-  });
-  // أفضل إعلانات من أول موديلين (عداد أقل + دهان أحسن + أحدث)
-  const pickAds = [];
-  top.slice(0, 2).forEach((r, i)=>{
-    const tierRank = {excellent:0, fair:1, unknown:2, attention:3};
-    const best = [...r.arr].sort((p, q)=>(tierRank[p.tier] - tierRank[q.tier]) || ((p.km == null ? 1e9 : p.km) - (q.km == null ? 1e9 : q.km)) || (q.year - p.year));
-    pickAds.push(...best.slice(0, i === 0 ? 2 : 1).map(x=>({ad:x, model:r.model})));
-  });
-  pickAds.forEach(({ad, model})=>{ const row = buildListingRows([ad], model, ad.year)[0]; rows.push(row); });
-  const crit = usage.travel
-    ? 'معايير الترتيب: حجم/فئة العربية (الأكبر أريح على الطريق)، العداد، السنة، حالة الدهان المذكورة، وتوافر الموديل في السوق.'
-    : usage.family ? 'معايير الترتيب: المساحة والفئة، العداد، السنة، حالة الدهان المذكورة، وتوافر الموديل.' : 'معايير الترتيب: العداد، السنة، حالة الدهان المذكورة، وتوافر الموديل في السوق.';
-  const honest = 'معنديش سجل أعطال لأي موديل، فده ترتيب بالأرقام دي مش حكم على الأعطال؛ اسأل ناس بتملك نفس العربية واعمل فحص كمبيوتر.';
-  const travelTip = usage.travel ? ' قبل أي سفر: افحص الكاوتش (وعمره) والفرامل والتبريد والزيت والبطارية والتكييف، وجرّب العربية 20-30 دقيقة على طريق سريع.' : '';
-  return {
-    text: `في حدود ${fmt(budget)} ج.م${lo < 0.7 ? ' (وسّعت البحث لأسعار أقل شوية عشان أرشح من اختيارات أكتر)' : ''}، ده أنسب ${top.length === 1 ? 'موديل' : top.length + ' موديلات'} ${purpose} من إعلانات حقيقية حديثة:`,
-    card: rows,
-    keepOrder: false,
-    note: `${crit} ${honest}${travelTip}`
-  };
-}
