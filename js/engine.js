@@ -241,16 +241,40 @@ function brandOfModel(model){
   for(const b in BRAND_MODELS){ if(BRAND_MODELS[b].some(d=>normalize(d) === nm || (findKnownModel(d) || d) === model)) return b; }
   return null;
 }
+
+// المفتاح الرسمي للموديل: لو فيه مفتاح في البيانات (REAL_LISTINGS) اسمه بعد التطبيع زي الاسم ده، نرجّعه هو (أريزو/اريزو = نفس الموديل)
+let CANON_MODEL_MAP = null;
+function canonModel(name){
+  if(!CANON_MODEL_MAP || CANON_MODEL_MAP._n !== Object.keys(REAL_LISTINGS).length){
+    CANON_MODEL_MAP = {_n: Object.keys(REAL_LISTINGS).length};
+    [Object.keys(BASE_PRICES), KNOWN_MODELS.map(k=>MODEL_ALIASES[k] || k), Object.keys(REAL_LISTINGS)].forEach(list=>{ list.forEach(k=>{ CANON_MODEL_MAP[normalize(k)] = k; }); });   // الأخيرة (REAL_LISTINGS) بتكسب
+  }
+  return CANON_MODEL_MAP[normalize(name)] || name;
+}
+// كلمات الماركات (شيري، تويوتا...) مش موديلات: مانسمحش للمطابقة التقريبية تلصقها بموديل (شيري ≠ شيروكي)
+let BRAND_WORD_SET = null;
+function isBrandWord(w){
+  if(!BRAND_WORD_SET){
+    BRAND_WORD_SET = new Set();
+    const add = (b)=>{ const nb = normalize(b); BRAND_WORD_SET.add(nb); nb.split(/\s+/).forEach(x=>{ if(x.length >= 3) BRAND_WORD_SET.add(x); }); };
+    Object.keys(BRAND_MODELS).forEach(add);
+    UNTRACKED_BRANDS.forEach(add);
+    ['رينول','رينولت','وينو','شيفرليه','هيوندا','مرسديس','تيوتا','بيام'].forEach(add);
+  }
+  const nw = normalize(w).replace(/^(?:ال|وال|بال|لل)(?=.{3,})/, '');
+  return BRAND_WORD_SET.has(normalize(w)) || BRAND_WORD_SET.has(nw);
+}
+
 function findKnownModel(text){
   const n = normalize(text).replace(/(?:^|\s)(?:ال)?(?:مليون|مليونين|مليار)\S*/g, ' ');   // "1.2 مليون" مش موديل "ليون"
   for(const key in REAL_LISTINGS){ if(n.includes(normalize(key))) return key; }
-  for(const key in BASE_PRICES){ if(n.includes(normalize(key))) return key; }
-  for(const key of KNOWN_MODELS){ if(n.includes(normalize(key))) return MODEL_ALIASES[key] || key; }
+  for(const key in BASE_PRICES){ if(n.includes(normalize(key))) return canonModel(key); }
+  for(const key of KNOWN_MODELS){ if(n.includes(normalize(key))) return canonModel(MODEL_ALIASES[key] || key); }
   // مفيش تطابق مباشر — نجرّب تشابه تقريبي يتحمّل غلطة إملائية أو اتنين (زي "سيراتوو" أو "كورولاا").
   // بعد ما زاد عدد الموديلات (30+ دلوقتي)، بقى فيه احتمال تصادم بين اسمين متقاربين (زي "تيبو" و"تيجو" — بعدهم حرف واحد بس).
   // عشان كده مبنرجعش أول تطابق تقريبي بالصدفة؛ بنحسب أقرب تطابق فعليًا (أقل مسافة تحرير نسبيًا لطول الكلمة) من كل الاحتمالات.
   const allKeys = Array.from(new Set([...Object.keys(REAL_LISTINGS), ...Object.keys(BASE_PRICES), ...KNOWN_MODELS]));
-  const words = n.split(/\s+/).filter(w=>w.length>=3);
+  const words = n.split(/\s+/).filter(w=>w.length>=3 && !isBrandWord(w));
   let bestKey = null, bestDist = Infinity;
   for(const key of allKeys){
     const nk = normalize(key);
@@ -260,7 +284,7 @@ function findKnownModel(text){
       if(d < bestDist){ bestDist = d; bestKey = key; }
     }
   }
-  return bestKey ? (MODEL_ALIASES[bestKey] || bestKey) : null;
+  return bestKey ? canonModel(MODEL_ALIASES[bestKey] || bestKey) : null;
 }
 // بيرجع كل الموديلات المذكورة في نفس الرسالة (مش أول واحد بس زي findKnownModel) — أساس فهم
 // أسئلة المقارنة ("كورولا 2022 ولا سيراتو 2022 ايه احسن؟") من غير ما نحتاج المستخدم يسأل عن كل موديل لوحده
@@ -271,7 +295,7 @@ function findAllKnownModels(text){
     const nk = normalize(key);
     const pos = n.indexOf(nk);
     if(pos < 0) return;
-    raw.push({resolved: MODEL_ALIASES[key] || key, pos, len: nk.length});
+    raw.push({resolved: canonModel(MODEL_ALIASES[key] || key), pos, len: nk.length});
   };
   for(const key in REAL_LISTINGS) consider(key);
   for(const key in BASE_PRICES) consider(key);

@@ -14,7 +14,7 @@ const AGENT_ORIGIN_BRANDS = {
 };
 const AGENT_ORIGIN_LABEL = {korean:'كورية', japanese:'يابانية', chinese:'صينية', european:'أوروبية', american:'أمريكية'};
 const AGENT_BRAND_ALIAS = {'وينو':'رينو','رينول':'رينو','رينولت':'رينو','رينوه':'رينو','تيوتا':'تويوتا','هيوندا':'هيونداي','هونداي':'هيونداي','بي ام':'بي ام دبليو','bmw':'بي ام دبليو','بيام':'بي ام دبليو','مرسديس':'مرسيدس','متسوبيشي':'ميتسوبيشي','شيفرليه':'شيفروليه','شفروليه':'شيفروليه'};
-const AGENT_MODEL_ALIAS = {'كارنفال':'كارنيفال','كرنفال':'كارنيفال','كارنيفال':'كارنيفال','سورنتو':'سورينتو','سبورتج':'سبورتاج','اوبترا':'اوبترا'};
+const AGENT_MODEL_ALIAS = {'كارنفال':'كارنيفال','كرنفال':'كارنيفال','كارنيفال':'كارنيفال','سورنتو':'سورينتو','سبورتج':'سبورتاج','اريزو 5':'أريزو','أريزو 5':'أريزو'};
 
 function agentOriginOfBrand(brand){
   if(!brand) return null;
@@ -268,7 +268,8 @@ function agentPairFollowUp(text, f){
 /* ---------- 3) أسعار ماركة كاملة: "الرينو أسعارها كام؟" ---------- */
 function agentBrandOverview(text, f){
   if(f.models.length || !f.brands.length || f.budget) return null;
-  if(!f.priceWords && !/عندك|ايه|موديلات|عربيات/.test(f.n)) return null;
+  const bare = f.n.split(/\s+/).filter(Boolean).length <= 3;           // الماركة لوحدها ("شيري" أو "عربيات كيا")
+  if(!f.priceWords && !bare && !/عندك|ايه|موديلات|عربيات/.test(f.n)) return null;
   const brand = f.brands[0];
   const isTracked = !!BRAND_MODELS[brand];
   if(!isTracked) return `معنديش إعلانات لماركة ${brand} (مش من الماركات اللي بتابعها). اسأل عن موديل من الماركات المتابعة، أو اكتب «عندك كام إعلان؟» وأقولك المتاح.`;
