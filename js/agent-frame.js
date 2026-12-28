@@ -57,8 +57,11 @@ function agentBudgetFrom(text){
   const b = agentMoney(agentStripKmYear(text));
   if(b) return b;
   const n = toWesternDigits(normalize(text));
-  const m = n.match(/(?:معايا|معايه|ميزانيتي|حدود|تحت|اقل من|لحد|بمبلغ|عندي)\s*(\d{3,4})(?!\d)/);
-  if(m){ const v = parseInt(m[1]); if(v >= 100 && v <= 9999) return v * 1000; }   // "معايا 450" = 450 ألف
+  // "معايا 450" = 450 ألف، و"في سعر 2200" = 2.2 مليون (رقم من 3-4 خانات بعد كلمة ميزانية/سعر، مش سنة)
+  const strong = n.match(/(?:معايا|معايه|ميزانيتي|ميزانيه|حدود|تحت|اقل من|لحد|بمبلغ|عندي|مبلغ)\s*(\d{3,4})(?!\d)/);
+  if(strong){ const v = parseInt(strong[1]); if(v >= 100 && v <= 9999) return v * 1000; }
+  const weak = n.match(/(?:في سعر|بسعر|سعر|في|ب)\s*(\d{3,4})(?!\d)(?!\s*(?:كم|كيلو))/);
+  if(weak){ const v = parseInt(weak[1]); if(v >= 100 && v <= 9999 && !(v >= 1980 && v <= 2035)) return v * 1000; }
   return null;
 }
 
@@ -417,9 +420,11 @@ function agentRankModels(budget, usage, filters){
   }
   if(Object.keys(by).filter(m=>by[m].length >= 2).length < 3){ lo = 0.45; by = collect(lo, !transNote); }
   const ranked = [];
+  // لو فيه 3 موديلات أو أكتر عندهم 3 إعلانات فأكتر، منرشحش موديل بإعلانين بس (عينة ضعيفة)
+  const minN = Object.values(by).filter(a=>a.length >= 3).length >= 3 ? 3 : 2;
   Object.keys(by).forEach(m=>{
     const arr = by[m];
-    if(arr.length < 2 && Object.keys(by).length > 3) return;
+    if(arr.length < minN && Object.keys(by).length > 3) return;
     const kms = arr.map(x=>x.km).filter(k=>k != null);
     const medKm = kms.length ? agentMedian(kms) : null;
     const medYear = agentMedian(arr.map(x=>x.year));
@@ -433,6 +438,9 @@ function agentRankModels(budget, usage, filters){
     if(usage.travel) score = 0.25 * travelF + 0.25 * k + 0.15 * y + 0.20 * cond + 0.15 * a;
     else if(usage.family) score = 0.35 * familyF + 0.20 * k + 0.15 * y + 0.15 * cond + 0.15 * a;
     else score = 0.20 * k + 0.20 * y + 0.20 * cond + 0.15 * a + 0.25 * travelF;
+    // قربه من الميزانية: اللي بيتكلم عن 2.2 مليون مش عايز عربية بنص السعر (وزن 15% عشان ماتسيطرش على باقي المعايير)
+    const prox = AGENT_CLAMP(1 - Math.abs(1 - agentMedian(arr.map(x=>x.price)) / budget) / 0.5);
+    score = 0.85 * score + 0.15 * prox;
     ranked.push({model:m, n:arr.length, arr, medKm, medYear:Math.round(medYear), cls, score, brand:agentBrandOf(m),
       pmin:Math.min(...arr.map(x=>x.price)), pmax:Math.max(...arr.map(x=>x.price)),
       years:Array.from(new Set(arr.map(x=>x.year))).sort((p, q)=>q - p), exShare:Math.round(share('excellent') * 100)});

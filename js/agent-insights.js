@@ -26,14 +26,14 @@ function agentMoney(text){
   if(m){
     let v = parseFloat(m[1]) * 1e6;
     if(/مليون\s*و?\s*نص/.test(n)) v += 5e5; else if(/مليون\s*و?\s*ربع/.test(n)) v += 2.5e5;
-    else { const k = n.match(/مليون\s*و\s*(\d+(?:\.\d+)?)\s*الف/); if(k) v += parseFloat(k[1]) * 1000; }
+    else { const k = n.match(/مليون\s*و?\s*(\d+(?:\.\d+)?)\s*الف/); if(k) v += parseFloat(k[1]) * 1000; }
     return v;
   }
   if(/مليونين/.test(n)) return 2e6;
   m = n.match(/(?:^|\s)(?:ال)?(مليون)(?:\s*و?\s*(نص|ربع))?/);   // "مليون" و"المليون"
   if(m){
     let v = 1e6 + (m[2]==='نص' ? 5e5 : m[2]==='ربع' ? 2.5e5 : 0);
-    const k = n.match(/مليون\s*و\s*(\d+(?:\.\d+)?)\s*الف/); if(k) v += parseFloat(k[1]) * 1000;
+    const k = n.match(/مليون\s*و?\s*(\d+(?:\.\d+)?)\s*الف/); if(k) v += parseFloat(k[1]) * 1000;
     return v;
   }
   m = n.match(/(\d+(?:\.\d+)?)\s*الف(?![\u0621-\u064A])/);

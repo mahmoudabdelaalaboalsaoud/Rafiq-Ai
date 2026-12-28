@@ -274,7 +274,7 @@ function findKnownModel(text){
   // بعد ما زاد عدد الموديلات (30+ دلوقتي)، بقى فيه احتمال تصادم بين اسمين متقاربين (زي "تيبو" و"تيجو" — بعدهم حرف واحد بس).
   // عشان كده مبنرجعش أول تطابق تقريبي بالصدفة؛ بنحسب أقرب تطابق فعليًا (أقل مسافة تحرير نسبيًا لطول الكلمة) من كل الاحتمالات.
   const allKeys = Array.from(new Set([...Object.keys(REAL_LISTINGS), ...Object.keys(BASE_PRICES), ...KNOWN_MODELS]));
-  const words = n.split(/\s+/).filter(w=>w.length>=3 && !isBrandWord(w));
+  const words = n.split(/\s+/).filter(w=>w.length>=3 && !isBrandWord(w) && !/^\d+$/.test(w));   // الأرقام مش بتتطابق تقريبيًا (300 ≠ 3008)
   let bestKey = null, bestDist = Infinity;
   for(const key of allKeys){
     const nk = normalize(key);
@@ -820,6 +820,17 @@ function handlePriceStep(text){
     } else {
       const m = flow.data.model; flow = null;
       return `معنديش إعلانات حقيقية مصنّفة بسنين لـ "${m}" أختارلك منها تلقائي. قولّي سنة رقمية معيّنة (زي 2019) عشان أقدر أدورلك.`;
+    }
+  }
+
+  // الرد على سؤال "الموديل والماركة ايه؟" بمبلغ ("2 مليون 300 الف") معناه إنه بيسأل بميزانية مش بيجاوب بموديل:
+  // نقفل فلو الموديل ونحوّله لمستشار الميزانية، بدل ما نحفظ المبلغ كاسم موديل ونسأل "سنة الصنع كام؟"
+  if(step.key==='model' && flow.data.model==null && !findKnownModel(text) && typeof agentBudgetFrom === 'function' && typeof agentBudgetAdvisor === 'function'){
+    const bud = agentBudgetFrom(text);
+    if(bud && bud >= 100000){
+      flow = null;
+      const adv = agentBudgetAdvisor('ايه افضل عربية في ' + text);
+      if(adv) return adv;
     }
   }
 
